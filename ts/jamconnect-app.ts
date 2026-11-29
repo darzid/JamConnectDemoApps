@@ -1,7 +1,7 @@
 import {
   JamConnectClient,
   JamConnectClientState
-} from "./jamconnect.ts";
+} from "https://darzid.github.io/JamConnect/jamconnect.ts";
 import {
   AudioGraphBase,
   AudioGraphParameterValues,
