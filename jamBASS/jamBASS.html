@@ -98,6 +98,7 @@
     ::-webkit-scrollbar-track { background: #090a0f; }
     ::-webkit-scrollbar-thumb { background: #1e2235; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: #2e3552; }
+    #canvas-sceq { display: block; touch-action: none; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -144,7 +145,7 @@
               <div class="text-[9px] font-mono uppercase text-slate-400">TEMPO</div>
               <div class="text-xs font-mono font-bold text-accentCyan"><span id="val-bpm">142</span> <span class="text-[10px] text-slate-400">BPM</span></div>
             </div>
-            <input id="input-bpm" type="range" min="130" max="180" step="1" value="142" class="w-20 sm:w-24" />
+            <input id="input-bpm" type="range" min="130" max="155" step="1" value="142" class="w-20 sm:w-24" />
           </div>
 
           <!-- Root Key & Octave -->
@@ -318,11 +319,11 @@
         </div>
 
         <div class="hidden xl:block text-[11px] font-mono text-slate-400">
-          PATH: <span class="text-accentCyan">OSC/FAT + SUB → 24dB LPF → VCA → SAT/EQ → SC DUCK → PHASE/DELAY</span>
+          PATH: <span class="text-accentCyan">OSC/FAT + SUB → 24dB LPF → VCA → SAT/EQ → DYN SC EQ → SC DUCK → PHASE/DELAY</span>
         </div>
       </div>
 
-      <!-- 6 MODULAR HARDWARE PANELS (2-Column Grid on Desktop) -->
+      <!-- 7 MODULAR HARDWARE PANELS (2-Column Grid on Desktop) -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
 
         <!-- =============================================================== -->
@@ -530,12 +531,166 @@
         </div>
 
         <!-- =============================================================== -->
-        <!-- MODULE 05: PRECISION SIDECHAIN DUCKER                           -->
+        <!-- MODULE 05: DYNAMIC SIDECHAIN EQ (PRE-SIDECHAIN COMPRESSOR)      -->
+        <!-- =============================================================== -->
+        <div class="lg:col-span-2 bg-chassis border border-borderSubtle rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderSubtle pb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-accentAmber/15 text-accentAmber font-mono text-[11px] font-bold">05</span>
+              <h2 class="text-xs font-mono font-extrabold uppercase tracking-wider text-white">Dynamic Sidechain EQ</h2>
+              <span class="hidden sm:inline text-[10px] font-mono text-slate-400">PRE-DUCKER · MULTI-BAND</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-sceq-add-band" class="px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold bg-panel text-slate-200 hover:text-white border border-borderSubtle hover:border-accentAmber/60 transition cursor-pointer">
+                + ADD BAND
+              </button>
+              <button id="btn-sceq-bypass" class="px-2.5 py-1 rounded-lg font-mono text-[10px] font-extrabold bg-accentAmber text-black led-amber transition cursor-pointer" title="Toggle Dynamic Sidechain EQ Active/Bypass">
+                ACTIVE
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Frequency Spectrum & EQ Curve Visualizer -->
+          <div id="sceq-canvas-wrap" class="relative w-full h-[250px] sm:h-[280px] rounded-xl overflow-hidden bg-[#07080c] border border-borderSubtle">
+            <canvas id="canvas-sceq" class="w-full h-full cursor-crosshair"></canvas>
+
+            <!-- Subtle Canvas Helper Hint -->
+            <div class="pointer-events-none absolute top-2.5 right-3 hidden sm:flex items-center gap-2 text-[10px] font-mono text-slate-500 bg-[#07080c]/85 backdrop-blur-sm px-2.5 py-1 rounded-md border border-borderSubtle">
+              <span>Drag node: Freq / Gain</span>
+              <span class="text-slate-700">•</span>
+              <span>Wheel: Q</span>
+              <span class="text-slate-700">•</span>
+              <span>Double-click grid: Add Band</span>
+            </div>
+
+            <!-- Floating Drag Tooltip -->
+            <div id="sceq-drag-tooltip" class="pointer-events-none hidden absolute z-10 bg-chassis/95 border border-borderSubtle text-slate-100 px-2.5 py-1.5 rounded-lg shadow-xl text-[11px] font-mono whitespace-nowrap"></div>
+          </div>
+
+          <!-- Band Selector Strip -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-borderSubtle">
+            <div class="flex flex-wrap items-center gap-1.5" id="sceq-band-pills">
+              <!-- Populated dynamically via SidechainEQ -->
+            </div>
+          </div>
+
+          <!-- Selected Band Parameter Editor Dock -->
+          <div id="sceq-editor-content" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <!-- Col 1: Band Identity, Filter Type & Sidechain Source (3 cols) -->
+            <div class="md:col-span-3 flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span id="sceq-band-dot" class="w-3 h-3 rounded-full shadow-sm"></span>
+                  <span id="sceq-band-title" class="text-xs font-mono font-bold text-white">Band 1</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-sceq-band-bypass" class="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold border transition cursor-pointer">
+                    ACTIVE
+                  </button>
+                  <button id="btn-sceq-band-delete" class="p-1 rounded-md text-slate-400 hover:text-accentRose hover:bg-accentRose/10 border border-transparent hover:border-accentRose/30 transition cursor-pointer" title="Delete Band">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Filter Type Segmented Buttons -->
+              <div class="grid grid-cols-3 gap-1 bg-panel p-1 rounded-xl border border-borderSubtle">
+                <button data-filter-type="peaking" class="sceq-filter-btn py-1 rounded-lg font-mono text-[10px] font-bold transition cursor-pointer">BELL</button>
+                <button data-filter-type="lowshelf" class="sceq-filter-btn py-1 rounded-lg font-mono text-[10px] font-bold transition cursor-pointer">LOW SHF</button>
+                <button data-filter-type="highshelf" class="sceq-filter-btn py-1 rounded-lg font-mono text-[10px] font-bold transition cursor-pointer">HI SHF</button>
+              </div>
+
+              <!-- Sidechain Source Selector -->
+              <div class="flex items-center justify-between gap-2 bg-panel px-2.5 py-1.5 rounded-xl border border-borderSubtle">
+                <span class="text-[10px] font-mono font-semibold text-slate-400">SC SOURCE</span>
+                <select id="select-sceq-source" class="bg-chassis text-accentAmber font-mono text-[11px] font-bold rounded-md px-1.5 py-0.5 border border-borderSubtle focus:outline-none focus:border-accentAmber cursor-pointer">
+                  <option value="none">None (Static)</option>
+                  <option value="kick">4x4 Kick</option>
+                  <option value="bass">Bass (Self)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Col 2: Core EQ Sliders - Freq, Gain, Q (4 cols) -->
+            <div class="md:col-span-4 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-panel p-3 rounded-xl border border-borderSubtle">
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between text-[10px] font-mono">
+                  <span class="text-slate-400">FREQ</span>
+                  <span id="val-sceq-freq" class="text-accentCyan font-bold">65 Hz</span>
+                </div>
+                <input id="input-sceq-freq" type="range" min="0" max="1000" value="170" class="w-full" />
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between text-[10px] font-mono">
+                  <span class="text-slate-400">GAIN</span>
+                  <span id="val-sceq-gain" class="text-white font-bold">+0.0 dB</span>
+                </div>
+                <input id="input-sceq-gain" type="range" min="-18" max="18" step="0.1" value="0" class="w-full slider-emerald" />
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between text-[10px] font-mono">
+                  <span class="text-slate-400">Q</span>
+                  <span id="val-sceq-q" class="text-accentCyan font-bold">1.40</span>
+                </div>
+                <input id="input-sceq-q" type="range" min="0.2" max="12" step="0.05" value="1.4" class="w-full" />
+              </div>
+            </div>
+
+            <!-- Col 3: Sidechain Dynamics Sliders + Live Meter (5 cols) -->
+            <div class="md:col-span-5 flex flex-col gap-2.5 bg-panel p-3 rounded-xl border border-borderSubtle">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between text-[10px] font-mono">
+                    <span class="text-slate-400">SC AMT</span>
+                    <span id="val-sceq-amount" class="font-bold text-accentRose">-12.0 dB</span>
+                  </div>
+                  <input id="input-sceq-amount" type="range" min="-24" max="24" step="0.5" value="-12" class="w-full slider-rose" />
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between text-[10px] font-mono">
+                    <span class="text-slate-400">SC DRIVE</span>
+                    <span id="val-sceq-drive" class="text-accentAmber font-bold">1.20x</span>
+                  </div>
+                  <input id="input-sceq-drive" type="range" min="0.2" max="4.0" step="0.05" value="1.2" class="w-full slider-amber" />
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between text-[10px] font-mono">
+                    <span class="text-slate-400">SMOOTH</span>
+                    <span id="val-sceq-smooth" class="text-accentAmber font-bold">40 ms</span>
+                  </div>
+                  <input id="input-sceq-smooth" type="range" min="0.005" max="0.400" step="0.005" value="0.04" class="w-full slider-amber" />
+                </div>
+              </div>
+
+              <!-- Live Bipolar Sidechain Modulation Meter -->
+              <div class="flex items-center gap-2.5 pt-1.5 border-t border-borderSubtle">
+                <span class="text-[9px] font-mono uppercase tracking-wider text-slate-400 font-bold shrink-0">SC MOD</span>
+                <div class="relative flex-1 h-2 bg-[#07080c] rounded-full overflow-hidden border border-borderSubtle">
+                  <div class="absolute left-1/2 top-0 bottom-0 w-px bg-slate-600 z-10"></div>
+                  <div id="sceq-mod-bar" class="absolute top-0 bottom-0 transition-none rounded-full" style="left: 50%; width: 0%;"></div>
+                </div>
+                <span id="sceq-mod-readout" class="font-mono text-[10px] font-bold w-14 text-right text-slate-300">0.0 dB</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty State if all bands deleted -->
+          <div id="sceq-no-band-msg" class="hidden py-4 text-center text-xs font-mono text-slate-500">
+            No EQ bands active. Double-click anywhere on the grid or click <span class="text-slate-300 font-bold">+ ADD BAND</span> to create one.
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- MODULE 06: PRECISION SIDECHAIN DUCKER                           -->
         <!-- =============================================================== -->
         <div class="bg-chassis border border-borderSubtle rounded-2xl p-4 flex flex-col justify-between gap-3">
           <div class="flex items-center justify-between border-b border-borderSubtle pb-2.5">
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-accentRose/15 text-accentRose font-mono text-[11px] font-bold">05</span>
+              <span class="px-2 py-0.5 rounded bg-accentRose/15 text-accentRose font-mono text-[11px] font-bold">06</span>
               <h2 class="text-xs font-mono font-extrabold uppercase tracking-wider text-white">Precision Sidechain Ducker</h2>
             </div>
             <div class="flex items-center gap-1.5">
@@ -594,12 +749,12 @@
         </div>
 
         <!-- =============================================================== -->
-        <!-- MODULE 06: KICK-TO-BASS PHASE ALIGNMENT                         -->
+        <!-- MODULE 07: KICK-TO-BASS PHASE ALIGNMENT                         -->
         <!-- =============================================================== -->
         <div class="bg-chassis border border-borderSubtle rounded-2xl p-4 flex flex-col justify-between gap-3">
           <div class="flex items-center justify-between border-b border-borderSubtle pb-2.5">
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-accentCyan/15 text-accentCyan font-mono text-[11px] font-bold">06</span>
+              <span class="px-2 py-0.5 rounded bg-accentCyan/15 text-accentCyan font-mono text-[11px] font-bold">07</span>
               <h2 class="text-xs font-mono font-extrabold uppercase tracking-wider text-white">Kick-to-Bass Phase Alignment</h2>
             </div>
             <button id="btn-phase-invert" class="px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold bg-panel text-slate-400 border border-borderSubtle hover:text-white cursor-pointer" title="Invert Bass Polarity 180°">
@@ -1071,6 +1226,1234 @@
       },
     ];
 
+
+    // =========================================================================
+    // SIDECHAIN DYNAMIC EQ (DynamicEQBand + SidechainEQ)
+    // =========================================================================
+    const EQ_MIN_FREQ = 20;
+    const EQ_MAX_FREQ = 20000;
+    const EQ_MIN_DB = -24;
+    const EQ_MAX_DB = 24;
+    const EQ_BAND_COLORS = [
+      '#facc15', // Yellow
+      '#06b6d4', // Cyan
+      '#fb923c', // Orange
+      '#c084fc', // Purple
+      '#10b981', // Emerald
+      '#f472b6', // Pink
+      '#60a5fa', // Blue
+      '#f43f5e', // Rose
+    ];
+
+    function createDefaultSidechainEQ() {
+      return {
+        bypass: false,
+        bands: [
+          {
+            number: 1,
+            color: EQ_BAND_COLORS[0],
+            frequency: 65,
+            type: 'peaking',
+            Q: 1.4,
+            defaultGain: 0,
+            sidechainAmount: -12,
+            sidechainDrive: 1.2,
+            smoothing: 0.04,
+            source: 'kick',
+            bypass: false
+          },
+          {
+            number: 2,
+            color: EQ_BAND_COLORS[1],
+            frequency: 240,
+            type: 'peaking',
+            Q: 1.8,
+            defaultGain: 0,
+            sidechainAmount: -6,
+            sidechainDrive: 1.0,
+            smoothing: 0.05,
+            source: 'kick',
+            bypass: false
+          },
+          {
+            number: 3,
+            color: EQ_BAND_COLORS[2],
+            frequency: 2800,
+            type: 'highshelf',
+            Q: 0.8,
+            defaultGain: 0,
+            sidechainAmount: 4,
+            sidechainDrive: 1.2,
+            smoothing: 0.03,
+            source: 'bass',
+            bypass: false
+          }
+        ]
+      };
+    }
+
+    function cloneSidechainEQConfig(cfg) {
+      if (!cfg || !Array.isArray(cfg.bands)) {
+        return createDefaultSidechainEQ();
+      }
+      const validTypes = ['peaking', 'lowshelf', 'highshelf'];
+      const validSources = ['none', 'kick', 'bass'];
+      return {
+        bypass: Boolean(cfg.bypass),
+        bands: cfg.bands.map((b, idx) => ({
+          number: typeof b.number === 'number' ? b.number : idx + 1,
+          color: typeof b.color === 'string' && b.color.startsWith('#') ? b.color : EQ_BAND_COLORS[idx % EQ_BAND_COLORS.length],
+          frequency: Math.max(EQ_MIN_FREQ, Math.min(EQ_MAX_FREQ, Number(b.frequency) || 1000)),
+          type: validTypes.includes(b.type) ? b.type : 'peaking',
+          Q: Math.max(0.2, Math.min(12, Number(b.Q) || 1.5)),
+          defaultGain: Math.max(-18, Math.min(18, Number(b.defaultGain) || 0)),
+          sidechainAmount: Math.max(-24, Math.min(24, Number(b.sidechainAmount) ?? -12)),
+          sidechainDrive: Math.max(0.2, Math.min(4.0, Number(b.sidechainDrive) || 1.0)),
+          smoothing: Math.max(0.005, Math.min(0.4, Number(b.smoothing) || 0.04)),
+          source: validSources.includes(b.source) ? b.source : 'none',
+          bypass: Boolean(b.bypass)
+        }))
+      };
+    }
+
+    function cloneSynthParams(params) {
+      const cloned = { ...params };
+      cloned.sidechainEQ = cloneSidechainEQConfig(params && params.sidechainEQ);
+      return cloned;
+    }
+
+    function computeBiquadMagnitudeDb(type, f0, Q, dBgain, freq, sampleRate) {
+      if (Math.abs(dBgain) < 0.001) return 0;
+
+      const A = Math.pow(10, dBgain / 40);
+      const w0 = (2 * Math.PI * f0) / sampleRate;
+      const cosW0 = Math.cos(w0);
+      const sinW0 = Math.sin(w0);
+
+      let b0, b1, b2, a0, a1, a2;
+
+      if (type === 'peaking') {
+        const alpha = sinW0 / (2 * Q);
+        b0 = 1 + alpha * A;
+        b1 = -2 * cosW0;
+        b2 = 1 - alpha * A;
+        a0 = 1 + alpha / A;
+        a1 = -2 * cosW0;
+        a2 = 1 - alpha / A;
+      } else if (type === 'lowshelf') {
+        const alpha = sinW0 / Math.SQRT2;
+        const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+        b0 = A * ((A + 1) - (A - 1) * cosW0 + twoSqrtAAlpha);
+        b1 = 2 * A * ((A - 1) - (A + 1) * cosW0);
+        b2 = A * ((A + 1) - (A - 1) * cosW0 - twoSqrtAAlpha);
+        a0 = (A + 1) + (A - 1) * cosW0 + twoSqrtAAlpha;
+        a1 = -2 * ((A - 1) + (A + 1) * cosW0);
+        a2 = (A + 1) + (A - 1) * cosW0 - twoSqrtAAlpha;
+      } else if (type === 'highshelf') {
+        const alpha = sinW0 / Math.SQRT2;
+        const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+        b0 = A * ((A + 1) + (A - 1) * cosW0 + twoSqrtAAlpha);
+        b1 = -2 * A * ((A - 1) + (A + 1) * cosW0);
+        b2 = A * ((A + 1) + (A - 1) * cosW0 - twoSqrtAAlpha);
+        a0 = (A + 1) - (A - 1) * cosW0 + twoSqrtAAlpha;
+        a1 = 2 * ((A - 1) - (A + 1) * cosW0);
+        a2 = (A + 1) - (A - 1) * cosW0 - twoSqrtAAlpha;
+      } else {
+        return 0;
+      }
+
+      b0 /= a0; b1 /= a0; b2 /= a0;
+      a1 /= a0; a2 /= a0;
+
+      const w = (2 * Math.PI * freq) / sampleRate;
+      const phi = Math.pow(Math.sin(w / 2), 2);
+      const num = Math.pow(b0 + b1 + b2, 2) - 4 * (b0 * b1 + 4 * b0 * b2 + b1 * b2) * phi + 16 * b0 * b2 * phi * phi;
+      const den = Math.pow(1 + a1 + a2, 2) - 4 * (a1 + 4 * a2 + a1 * a2) * phi + 16 * a2 * phi * phi;
+
+      if (den <= 0 || num <= 0) return 0;
+      return 10 * Math.log10(num / den);
+    }
+
+    class DynamicEQBand {
+      constructor(options = {}) {
+        const fallbackId = `band_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        this.id = options.id || ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : fallbackId);
+        this.number = options.number || 1;
+        this.color = options.color || EQ_BAND_COLORS[0];
+
+        this._frequency = options.frequency ?? 1000;
+        this._type = options.type ?? 'peaking';
+        this._Q = options.Q ?? 1.5;
+        this._defaultGain = options.defaultGain ?? 0;
+        this._sidechainAmount = options.sidechainAmount ?? -12;
+        this._sidechainDrive = options.sidechainDrive ?? 1.0;
+        this._smoothing = options.smoothing ?? 0.04;
+        this._source = options.source ?? 'none';
+        this._bypass = options.bypass ?? false;
+
+        this.currentEnvelope = 0;
+        this.currentModDb = 0;
+        this.currentGain = this._bypass ? 0 : this._defaultGain;
+
+        this.nodesInitialized = false;
+        this.input = null;
+        this.output = null;
+        this.sidechainInput = null;
+        this.follower = null;
+        this.amount = null;
+        this.baseGain = null;
+        this.meterTap = null;
+      }
+
+      initAudio() {
+        if (this.nodesInitialized) return;
+
+        // Keep intrinsic filter gain at 0 because baseGain (Tone.Add) drives input.gain directly
+        this.input = new Tone.Filter({
+          frequency: this._frequency,
+          type: this._type,
+          Q: this._Q,
+          gain: 0,
+        });
+        this.output = this.input;
+
+        this.sidechainInput = new Tone.Gain(this._sidechainDrive);
+        this.follower = new Tone.Follower(this._smoothing);
+        this.amount = new Tone.Multiply(this._bypass ? 0 : this._sidechainAmount);
+        this.baseGain = new Tone.Add(this._bypass ? 0 : this._defaultGain);
+
+        this.sidechainInput.chain(
+          this.follower,
+          this.amount,
+          this.baseGain,
+          this.input.gain
+        );
+
+        this.meterTap = new Tone.Waveform(32);
+        this.follower.connect(this.meterTap);
+
+        this.nodesInitialized = true;
+      }
+
+      updateLiveMetrics() {
+        if (!this.nodesInitialized || !this.meterTap) {
+          this.currentEnvelope = 0;
+          this.currentModDb = 0;
+          this.currentGain = this._bypass ? 0 : this._defaultGain;
+          return;
+        }
+        const values = this.meterTap.getValue();
+        let sum = 0;
+        for (let i = 0; i < values.length; i++) {
+          sum += Math.abs(values[i]);
+        }
+        const env = Math.min(1.5, sum / values.length);
+        this.currentEnvelope = env;
+        if (this._bypass) {
+          this.currentModDb = 0;
+          this.currentGain = 0;
+        } else {
+          this.currentModDb = env * this._sidechainAmount;
+          this.currentGain = this._defaultGain + this.currentModDb;
+        }
+      }
+
+      get frequency() { return this._frequency; }
+      set frequency(val) {
+        this._frequency = Math.max(EQ_MIN_FREQ, Math.min(EQ_MAX_FREQ, val));
+        if (this.nodesInitialized) this.input.frequency.value = this._frequency;
+      }
+
+      get type() { return this._type; }
+      set type(val) {
+        this._type = val;
+        if (this.nodesInitialized) this.input.type = val;
+      }
+
+      get Q() { return this._Q; }
+      set Q(val) {
+        this._Q = Math.max(0.2, Math.min(12, val));
+        if (this.nodesInitialized) this.input.Q.value = this._Q;
+      }
+
+      get defaultGain() { return this._defaultGain; }
+      set defaultGain(db) {
+        this._defaultGain = Math.max(-18, Math.min(18, db));
+        if (this.nodesInitialized && !this._bypass) {
+          this.baseGain.value = this._defaultGain;
+        }
+      }
+
+      get sidechainAmount() { return this._sidechainAmount; }
+      set sidechainAmount(db) {
+        this._sidechainAmount = Math.max(-24, Math.min(24, db));
+        if (this.nodesInitialized && !this._bypass) {
+          this.amount.value = this._sidechainAmount;
+        }
+      }
+
+      get sidechainDrive() { return this._sidechainDrive; }
+      set sidechainDrive(val) {
+        this._sidechainDrive = Math.max(0.2, Math.min(4.0, val));
+        if (this.nodesInitialized) {
+          this.sidechainInput.gain.value = this._sidechainDrive;
+        }
+      }
+
+      get smoothing() { return this._smoothing; }
+      set smoothing(sec) {
+        this._smoothing = Math.max(0.005, Math.min(0.4, sec));
+        if (this.nodesInitialized) {
+          this.follower.smoothing = this._smoothing;
+        }
+      }
+
+      get source() { return this._source; }
+      set source(src) {
+        this._source = src;
+      }
+
+      get bypass() { return this._bypass; }
+      set bypass(flag) {
+        this._bypass = Boolean(flag);
+        if (this.nodesInitialized) {
+          this.baseGain.value = this._bypass ? 0 : this._defaultGain;
+          this.amount.value = this._bypass ? 0 : this._sidechainAmount;
+        }
+      }
+
+      toJSON() {
+        return {
+          number: this.number,
+          color: this.color,
+          frequency: Math.round(this._frequency * 10) / 10,
+          type: this._type,
+          Q: Math.round(this._Q * 100) / 100,
+          defaultGain: Math.round(this._defaultGain * 10) / 10,
+          sidechainAmount: Math.round(this._sidechainAmount * 10) / 10,
+          sidechainDrive: Math.round(this._sidechainDrive * 100) / 100,
+          smoothing: Math.round(this._smoothing * 1000) / 1000,
+          source: this._source,
+          bypass: this._bypass
+        };
+      }
+
+      dispose() {
+        if (!this.nodesInitialized) return;
+        try {
+          this.input.dispose();
+          this.sidechainInput.dispose();
+          this.follower.dispose();
+          this.amount.dispose();
+          this.baseGain.dispose();
+          this.meterTap.dispose();
+        } catch (e) {
+          console.warn('DynamicEQBand dispose error:', e);
+        }
+        this.nodesInitialized = false;
+      }
+    }
+
+    class SidechainEQ {
+      constructor(initialConfig, onChange) {
+        this.bands = [];
+        this.nextBandNumber = 1;
+        this.selectedBandId = null;
+        this.masterBypass = false;
+        this.onChange = typeof onChange === 'function' ? onChange : null;
+
+        // Audio nodes
+        this.initialized = false;
+        this.input = null;
+        this.output = null;
+        this.eqChainOut = null;
+        this.masterWet = null;
+        this.masterDry = null;
+        this.fft = null;
+        this.scBuses = { kick: null, bass: null };
+
+        // Canvas & UI state
+        this.uiBound = false;
+        this.canvas = null;
+        this.ctx = null;
+        this.canvasWrap = null;
+        this.dragTooltip = null;
+        this.canvasW = 0;
+        this.canvasH = 0;
+        this.PAD_LEFT = 42;
+        this.PAD_RIGHT = 16;
+        this.PAD_TOP = 18;
+        this.PAD_BOTTOM = 26;
+        this.smoothedFFT = null;
+        this.draggingBand = null;
+        this.hoveredBand = null;
+
+        this.loadConfig(initialConfig, false);
+      }
+
+      initAudio() {
+        if (this.initialized) return;
+
+        this.input = new Tone.Gain(1);
+        this.eqChainOut = new Tone.Gain(1);
+        this.masterWet = new Tone.Gain(this.masterBypass ? 0 : 1);
+        this.masterDry = new Tone.Gain(this.masterBypass ? 1 : 0);
+        this.output = new Tone.Gain(1);
+        this.fft = new Tone.FFT(1024);
+
+        this.scBuses.kick = new Tone.Gain(1);
+        this.scBuses.bass = new Tone.Gain(1);
+
+        this.eqChainOut.connect(this.masterWet);
+        this.masterWet.connect(this.output);
+        this.masterDry.connect(this.output);
+        this.output.connect(this.fft);
+
+        this.initialized = true;
+        this.rebuildChain();
+      }
+
+      rebuildChain() {
+        if (!this.initialized) return;
+
+        this.input.disconnect();
+        this.input.connect(this.masterDry);
+        this.input.connect(this.scBuses.bass);
+
+        this.bands.forEach((b) => {
+          b.initAudio();
+          b.output.disconnect();
+        });
+
+        if (this.bands.length === 0) {
+          this.input.connect(this.eqChainOut);
+        } else {
+          this.input.connect(this.bands[0].input);
+          for (let i = 0; i < this.bands.length - 1; i++) {
+            this.bands[i].output.connect(this.bands[i + 1].input);
+          }
+          this.bands[this.bands.length - 1].output.connect(this.eqChainOut);
+        }
+
+        Object.keys(this.scBuses).forEach((key) => {
+          if (this.scBuses[key]) this.scBuses[key].disconnect();
+        });
+
+        this.bands.forEach((b) => {
+          if (b.source !== 'none' && this.scBuses[b.source]) {
+            this.scBuses[b.source].connect(b.sidechainInput);
+          }
+        });
+      }
+
+      notifyChange() {
+        if (this.onChange) this.onChange(this.serialize());
+      }
+
+      serialize() {
+        return {
+          bypass: this.masterBypass,
+          bands: this.bands.map((b) => b.toJSON())
+        };
+      }
+
+      loadConfig(config, notify = false) {
+        const cfg = cloneSidechainEQConfig(config);
+        this.bands.forEach((b) => b.dispose());
+        this.bands = cfg.bands.map((bOpts) => new DynamicEQBand(bOpts));
+        const maxNum = this.bands.reduce((acc, b) => Math.max(acc, b.number), 0);
+        this.nextBandNumber = maxNum + 1;
+        this.selectedBandId = this.bands.length > 0 ? this.bands[0].id : null;
+        this.setMasterBypass(cfg.bypass, false);
+        if (this.initialized) {
+          this.rebuildChain();
+        }
+        if (this.uiBound) {
+          this.renderBandPills();
+          this.syncEditorToSelectedBand();
+        }
+        if (notify) this.notifyChange();
+      }
+
+      setMasterBypass(bypass, notify = true) {
+        this.masterBypass = Boolean(bypass);
+        if (this.initialized) {
+          this.masterWet.gain.rampTo(this.masterBypass ? 0 : 1, 0.03);
+          this.masterDry.gain.rampTo(this.masterBypass ? 1 : 0, 0.03);
+        }
+        if (this.uiBound && this.elBtnBypass) {
+          if (this.masterBypass) {
+            this.elBtnBypass.textContent = 'BYPASS';
+            this.elBtnBypass.className = 'px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold bg-panel text-slate-400 border border-borderSubtle transition cursor-pointer';
+          } else {
+            this.elBtnBypass.textContent = 'ACTIVE';
+            this.elBtnBypass.className = 'px-2.5 py-1 rounded-lg font-mono text-[10px] font-extrabold bg-accentAmber text-black led-amber transition cursor-pointer';
+          }
+        }
+        if (notify) this.notifyChange();
+      }
+
+      getSelectedBand() {
+        return this.bands.find((b) => b.id === this.selectedBandId) || null;
+      }
+
+      addBandAt(frequency = 600, defaultGain = 0) {
+        const color = EQ_BAND_COLORS[(this.nextBandNumber - 1) % EQ_BAND_COLORS.length];
+        const newBand = new DynamicEQBand({
+          number: this.nextBandNumber++,
+          color,
+          frequency: Math.round(frequency),
+          type: 'peaking',
+          Q: 1.5,
+          defaultGain: Math.max(-18, Math.min(18, Math.round(defaultGain * 10) / 10)),
+          sidechainAmount: -8,
+          sidechainDrive: 1.0,
+          smoothing: 0.04,
+          source: 'kick',
+          bypass: false
+        });
+        this.bands.push(newBand);
+        this.selectedBandId = newBand.id;
+        if (this.initialized) this.rebuildChain();
+        if (this.uiBound) {
+          this.renderBandPills();
+          this.syncEditorToSelectedBand();
+        }
+        this.notifyChange();
+      }
+
+      deleteBand(id) {
+        const idx = this.bands.findIndex((b) => b.id === id);
+        if (idx === -1) return;
+        const [removed] = this.bands.splice(idx, 1);
+        removed.dispose();
+        if (this.selectedBandId === id) {
+          this.selectedBandId = this.bands.length > 0 ? this.bands[Math.max(0, idx - 1)].id : null;
+        }
+        if (this.initialized) this.rebuildChain();
+        if (this.uiBound) {
+          this.renderBandPills();
+          this.syncEditorToSelectedBand();
+        }
+        this.notifyChange();
+      }
+
+      // --- Canvas Coordinate Helpers ---
+      resizeCanvas() {
+        if (!this.canvasWrap || !this.canvas || !this.ctx) return;
+        const rect = this.canvasWrap.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        this.canvasW = rect.width;
+        this.canvasH = rect.height;
+        this.canvas.width = Math.floor(this.canvasW * dpr);
+        this.canvas.height = Math.floor(this.canvasH * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      freqToX(freq) {
+        const plotW = this.canvasW - this.PAD_LEFT - this.PAD_RIGHT;
+        const norm = Math.log10(freq / EQ_MIN_FREQ) / Math.log10(EQ_MAX_FREQ / EQ_MIN_FREQ);
+        return this.PAD_LEFT + norm * plotW;
+      }
+
+      xToFreq(x) {
+        const plotW = this.canvasW - this.PAD_LEFT - this.PAD_RIGHT;
+        const norm = Math.max(0, Math.min(1, (x - this.PAD_LEFT) / plotW));
+        return EQ_MIN_FREQ * Math.pow(EQ_MAX_FREQ / EQ_MIN_FREQ, norm);
+      }
+
+      dbToY(db) {
+        const plotH = this.canvasH - this.PAD_TOP - this.PAD_BOTTOM;
+        const norm = (EQ_MAX_DB - db) / (EQ_MAX_DB - EQ_MIN_DB);
+        return this.PAD_TOP + norm * plotH;
+      }
+
+      yToDb(y) {
+        const plotH = this.canvasH - this.PAD_TOP - this.PAD_BOTTOM;
+        const norm = (y - this.PAD_TOP) / plotH;
+        return EQ_MAX_DB - norm * (EQ_MAX_DB - EQ_MIN_DB);
+      }
+
+      formatFreq(f) {
+        if (f >= 1000) return (f / 1000).toFixed(f >= 10000 ? 1 : 2) + ' kHz';
+        return Math.round(f) + ' Hz';
+      }
+
+      formatDb(db) {
+        return (db >= 0 ? '+' : '') + db.toFixed(1) + ' dB';
+      }
+
+      hexToRgba(hex, alpha) {
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      // --- Canvas Rendering ---
+      drawGrid() {
+        const ctx = this.ctx;
+        const plotW = this.canvasW - this.PAD_LEFT - this.PAD_RIGHT;
+        const plotH = this.canvasH - this.PAD_TOP - this.PAD_BOTTOM;
+
+        ctx.fillStyle = '#07080c';
+        ctx.fillRect(0, 0, this.canvasW, this.canvasH);
+
+        const bgGrad = ctx.createRadialGradient(
+          this.canvasW * 0.5, this.canvasH * 0.5, 30,
+          this.canvasW * 0.5, this.canvasH * 0.5, Math.max(this.canvasW, this.canvasH) * 0.7
+        );
+        bgGrad.addColorStop(0, 'rgba(30, 34, 53, 0.32)');
+        bgGrad.addColorStop(1, 'rgba(7, 8, 12, 0)');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(this.PAD_LEFT, this.PAD_TOP, plotW, plotH);
+
+        const freqTicks = [
+          { f: 20, label: '20' }, { f: 30, label: '' }, { f: 40, label: '' },
+          { f: 50, label: '50' }, { f: 100, label: '100' }, { f: 200, label: '200' },
+          { f: 300, label: '' }, { f: 500, label: '500' }, { f: 1000, label: '1k' },
+          { f: 2000, label: '2k' }, { f: 3000, label: '' }, { f: 5000, label: '5k' },
+          { f: 10000, label: '10k' }, { f: 20000, label: '20k' }
+        ];
+
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        freqTicks.forEach(({ f, label }) => {
+          const x = Math.round(this.freqToX(f)) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(x, this.PAD_TOP);
+          ctx.lineTo(x, this.PAD_TOP + plotH);
+          ctx.strokeStyle = label ? 'rgba(255, 255, 255, 0.075)' : 'rgba(255, 255, 255, 0.03)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          if (label) {
+            ctx.fillStyle = '#64748b';
+            ctx.fillText(label, x, this.PAD_TOP + plotH + 6);
+          }
+        });
+
+        const dbTicks = [-18, -12, -6, 0, 6, 12, 18];
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        dbTicks.forEach((db) => {
+          const y = Math.round(this.dbToY(db)) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(this.PAD_LEFT, y);
+          ctx.lineTo(this.PAD_LEFT + plotW, y);
+          ctx.strokeStyle = db === 0 ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.055)';
+          ctx.lineWidth = db === 0 ? 1.2 : 1;
+          ctx.stroke();
+
+          ctx.fillStyle = db === 0 ? '#94a3b8' : '#64748b';
+          ctx.fillText((db > 0 ? '+' : '') + db, this.PAD_LEFT - 7, y);
+        });
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(this.PAD_LEFT + 0.5, this.PAD_TOP + 0.5, plotW, plotH);
+      }
+
+      drawSpectrumAnalyzer() {
+        if (!this.initialized || !this.fft) return;
+        const rawFFT = this.fft.getValue();
+        if (!rawFFT || rawFFT.length === 0) return;
+
+        if (!this.smoothedFFT || this.smoothedFFT.length !== rawFFT.length) {
+          this.smoothedFFT = new Float32Array(rawFFT.length).fill(-100);
+        }
+
+        for (let i = 0; i < rawFFT.length; i++) {
+          const val = isFinite(rawFFT[i]) ? rawFFT[i] : -100;
+          this.smoothedFFT[i] = val > this.smoothedFFT[i]
+            ? this.smoothedFFT[i] * 0.4 + val * 0.6
+            : this.smoothedFFT[i] * 0.85 + val * 0.15;
+        }
+
+        const ctx = this.ctx;
+        const sampleRate = Tone.getContext().sampleRate || 48000;
+        const binCount = this.smoothedFFT.length;
+        const plotBottom = this.canvasH - this.PAD_BOTTOM;
+        const plotH = this.canvasH - this.PAD_TOP - this.PAD_BOTTOM;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(this.PAD_LEFT, this.PAD_TOP, this.canvasW - this.PAD_LEFT - this.PAD_RIGHT, plotH);
+        ctx.clip();
+
+        ctx.beginPath();
+        ctx.moveTo(this.PAD_LEFT, plotBottom);
+
+        const step = 3;
+        for (let px = this.PAD_LEFT; px <= this.canvasW - this.PAD_RIGHT; px += step) {
+          const freq = this.xToFreq(px);
+          const bin = Math.round((freq / (sampleRate / 2)) * binCount);
+          const clampedBin = Math.max(1, Math.min(binCount - 1, bin));
+          const db = this.smoothedFFT[clampedBin];
+          const norm = Math.max(0, Math.min(1, (db + 95) / 85));
+          const y = plotBottom - norm * plotH * 0.88;
+          ctx.lineTo(px, y);
+        }
+
+        ctx.lineTo(this.canvasW - this.PAD_RIGHT, plotBottom);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(0, this.PAD_TOP, 0, plotBottom);
+        grad.addColorStop(0, 'rgba(6, 182, 212, 0.24)');
+        grad.addColorStop(1, 'rgba(6, 182, 212, 0.02)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.30)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      drawEQCurvesAndNodes() {
+        const ctx = this.ctx;
+        const sampleRate = (this.initialized && Tone.getContext().sampleRate) || 48000;
+        const plotW = this.canvasW - this.PAD_LEFT - this.PAD_RIGHT;
+        const plotH = this.canvasH - this.PAD_TOP - this.PAD_BOTTOM;
+        const zeroY = this.dbToY(0);
+
+        this.bands.forEach((b) => b.updateLiveMetrics());
+
+        const step = 2;
+        const numPts = Math.ceil(plotW / step) + 1;
+        const freqs = new Float32Array(numPts);
+        const xs = new Float32Array(numPts);
+        const staticTotalDb = new Float32Array(numPts);
+        const dynamicTotalDb = new Float32Array(numPts);
+
+        for (let i = 0; i < numPts; i++) {
+          const x = Math.min(this.PAD_LEFT + plotW, this.PAD_LEFT + i * step);
+          xs[i] = x;
+          freqs[i] = this.xToFreq(x);
+        }
+
+        const selectedBand = this.getSelectedBand();
+        let selectedStaticDb = null;
+        let selectedDynamicDb = null;
+
+        this.bands.forEach((band) => {
+          if (band.bypass) return;
+          const isSelected = selectedBand && band.id === selectedBand.id;
+          if (isSelected) {
+            selectedStaticDb = new Float32Array(numPts);
+            selectedDynamicDb = new Float32Array(numPts);
+          }
+
+          for (let i = 0; i < numPts; i++) {
+            const sDb = computeBiquadMagnitudeDb(band.type, band.frequency, band.Q, band.defaultGain, freqs[i], sampleRate);
+            const dDb = computeBiquadMagnitudeDb(band.type, band.frequency, band.Q, band.currentGain, freqs[i], sampleRate);
+            staticTotalDb[i] += sDb;
+            dynamicTotalDb[i] += dDb;
+            if (isSelected) {
+              selectedStaticDb[i] = sDb;
+              selectedDynamicDb[i] = dDb;
+            }
+          }
+        });
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(this.PAD_LEFT, this.PAD_TOP, plotW, plotH);
+        ctx.clip();
+
+        // 1. Selected Band Shaded Fill
+        if (selectedBand && !selectedBand.bypass && selectedStaticDb && selectedDynamicDb) {
+          ctx.beginPath();
+          ctx.moveTo(xs[0], zeroY);
+          for (let i = 0; i < numPts; i++) ctx.lineTo(xs[i], this.dbToY(selectedStaticDb[i]));
+          ctx.lineTo(xs[numPts - 1], zeroY);
+          ctx.closePath();
+          ctx.fillStyle = this.hexToRgba(selectedBand.color, 0.12);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(xs[0], zeroY);
+          for (let i = 0; i < numPts; i++) ctx.lineTo(xs[i], this.dbToY(selectedDynamicDb[i]));
+          ctx.lineTo(xs[numPts - 1], zeroY);
+          ctx.closePath();
+          ctx.fillStyle = this.hexToRgba(selectedBand.color, 0.18);
+          ctx.fill();
+
+          ctx.beginPath();
+          for (let i = 0; i < numPts; i++) {
+            const y = this.dbToY(selectedDynamicDb[i]);
+            if (i === 0) ctx.moveTo(xs[i], y);
+            else ctx.lineTo(xs[i], y);
+          }
+          ctx.strokeStyle = this.hexToRgba(selectedBand.color, 0.65);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // 2. Static Combined Curve (dashed)
+        ctx.beginPath();
+        for (let i = 0; i < numPts; i++) {
+          const y = this.dbToY(staticTotalDb[i]);
+          if (i === 0) ctx.moveTo(xs[i], y);
+          else ctx.lineTo(xs[i], y);
+        }
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = this.masterBypass ? 'rgba(148, 163, 184, 0.25)' : 'rgba(246, 201, 69, 0.38)';
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 3. Live Dynamic Combined Curve
+        ctx.beginPath();
+        for (let i = 0; i < numPts; i++) {
+          const y = this.dbToY(dynamicTotalDb[i]);
+          if (i === 0) ctx.moveTo(xs[i], y);
+          else ctx.lineTo(xs[i], y);
+        }
+        ctx.shadowColor = this.masterBypass ? 'transparent' : 'rgba(246, 201, 69, 0.55)';
+        ctx.shadowBlur = this.masterBypass ? 0 : 10;
+        ctx.strokeStyle = this.masterBypass ? 'rgba(148, 163, 184, 0.45)' : '#f6c945';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+
+        // 4. Band Nodes & Dynamic Range Stems
+        this.bands.forEach((band) => {
+          const x = this.freqToX(band.frequency);
+          const yStatic = this.dbToY(band.defaultGain);
+          const yTarget = this.dbToY(Math.max(EQ_MIN_DB, Math.min(EQ_MAX_DB, band.defaultGain + band.sidechainAmount)));
+          const yLive = this.dbToY(Math.max(EQ_MIN_DB, Math.min(EQ_MAX_DB, band.currentGain)));
+          const isSelected = selectedBand && band.id === selectedBand.id;
+
+          ctx.save();
+          ctx.globalAlpha = band.bypass ? 0.35 : 1.0;
+
+          if (Math.abs(band.sidechainAmount) > 0.1 && band.source !== 'none') {
+            ctx.beginPath();
+            ctx.moveTo(x, yStatic);
+            ctx.lineTo(x, yTarget);
+            ctx.strokeStyle = this.hexToRgba(band.color, 0.35);
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(x - 4, yTarget);
+            ctx.lineTo(x + 4, yTarget);
+            ctx.strokeStyle = this.hexToRgba(band.color, 0.55);
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            if (Math.abs(band.currentModDb) > 0.08 && !this.masterBypass) {
+              ctx.beginPath();
+              ctx.moveTo(x, yStatic);
+              ctx.lineTo(x, yLive);
+              ctx.strokeStyle = band.color;
+              ctx.lineWidth = 3;
+              ctx.shadowColor = band.color;
+              ctx.shadowBlur = 8;
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(x, yLive, 3.8, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            }
+          }
+
+          if (isSelected) {
+            ctx.beginPath();
+            ctx.arc(x, yStatic, 14.5, 0, Math.PI * 2);
+            ctx.strokeStyle = this.hexToRgba(band.color, 0.5);
+            ctx.lineWidth = 2;
+            ctx.shadowColor = band.color;
+            ctx.shadowBlur = 10;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
+
+          ctx.beginPath();
+          ctx.arc(x, yStatic, 10, 0, Math.PI * 2);
+          ctx.fillStyle = isSelected ? band.color : '#151824';
+          ctx.fill();
+          ctx.strokeStyle = band.color;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.font = 'bold 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = isSelected ? '#090a0f' : band.color;
+          ctx.fillText(String(band.number), x, yStatic + 0.5);
+
+          ctx.restore();
+        });
+
+        this.updateLiveMeterUI(selectedBand);
+      }
+
+      renderFrame() {
+        if (!this.uiBound || !this.canvasWrap) return;
+        const rect = this.canvasWrap.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        if (Math.round(rect.width) !== Math.round(this.canvasW) || Math.round(rect.height) !== Math.round(this.canvasH)) {
+          this.resizeCanvas();
+        }
+        this.drawGrid();
+        this.drawSpectrumAnalyzer();
+        this.drawEQCurvesAndNodes();
+      }
+
+      // --- Canvas Interaction ---
+      getCanvasPoint(e) {
+        const rect = this.canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      findBandAt(x, y, radius = 18) {
+        for (let i = this.bands.length - 1; i >= 0; i--) {
+          const b = this.bands[i];
+          const bx = this.freqToX(b.frequency);
+          const by = this.dbToY(b.defaultGain);
+          if (Math.hypot(x - bx, y - by) <= radius) return b;
+        }
+        return null;
+      }
+
+      showTooltip(band, x, y) {
+        if (!this.dragTooltip) return;
+        this.dragTooltip.classList.remove('hidden');
+        this.dragTooltip.innerHTML = `<span style="color:${band.color}">B${band.number}</span> &nbsp;${this.formatFreq(band.frequency)} &nbsp;|&nbsp; ${this.formatDb(band.defaultGain)} &nbsp;|&nbsp; Q ${band.Q.toFixed(2)}`;
+        const left = Math.min(this.canvasW - 210, Math.max(10, x + 16));
+        const top = Math.max(10, y - 34);
+        this.dragTooltip.style.left = `${left}px`;
+        this.dragTooltip.style.top = `${top}px`;
+      }
+
+      hideTooltip() {
+        if (this.dragTooltip) this.dragTooltip.classList.add('hidden');
+      }
+
+      // --- UI Synchronization ---
+      renderBandPills() {
+        if (!this.elBandPills) return;
+        this.elBandPills.innerHTML = '';
+        this.bands.forEach((b) => {
+          const isSelected = b.id === this.selectedBandId;
+          const btn = document.createElement('button');
+          btn.className = `flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold border transition cursor-pointer ${
+            isSelected
+              ? 'bg-panel text-white border-accentAmber/60 shadow-sm'
+              : 'bg-[#0b0d14] text-slate-400 border-borderSubtle hover:text-slate-200 hover:border-slate-600'
+          } ${b.bypass ? 'opacity-45 line-through' : ''}`;
+          btn.innerHTML = `
+            <span class="w-2 h-2 rounded-full" style="background-color:${b.color}"></span>
+            <span>B${b.number}</span>
+            <span class="text-[10px] opacity-75">${this.formatFreq(b.frequency)}</span>
+          `;
+          btn.addEventListener('click', () => {
+            this.selectedBandId = b.id;
+            this.renderBandPills();
+            this.syncEditorToSelectedBand();
+          });
+          this.elBandPills.appendChild(btn);
+        });
+      }
+
+      syncEditorToSelectedBand() {
+        if (!this.uiBound) return;
+        const band = this.getSelectedBand();
+        if (!band) {
+          this.elEditorContent.classList.add('hidden');
+          this.elNoBandMsg.classList.remove('hidden');
+          return;
+        }
+        this.elEditorContent.classList.remove('hidden');
+        this.elNoBandMsg.classList.add('hidden');
+
+        this.elBandDot.style.backgroundColor = band.color;
+        this.elBandTitle.textContent = `Band ${band.number}`;
+
+        if (band.bypass) {
+          this.elBtnBandBypass.textContent = 'BYPASSED';
+          this.elBtnBandBypass.className = 'px-2 py-0.5 rounded-md font-mono text-[10px] font-bold border transition cursor-pointer bg-accentAmber/15 border-accentAmber/40 text-accentAmber';
+        } else {
+          this.elBtnBandBypass.textContent = 'ACTIVE';
+          this.elBtnBandBypass.className = 'px-2 py-0.5 rounded-md font-mono text-[10px] font-bold border transition cursor-pointer bg-accentEmerald/15 border-accentEmerald/40 text-accentEmerald';
+        }
+
+        this.elFilterBtns.forEach((btn) => {
+          const isActive = btn.dataset.filterType === band.type;
+          btn.className = `sceq-filter-btn py-1 rounded-lg font-mono text-[10px] font-bold transition cursor-pointer ${
+            isActive
+              ? 'bg-accentCyan text-black shadow'
+              : 'text-slate-400 hover:text-white'
+          }`;
+        });
+
+        this.elSourceSelect.value = band.source;
+
+        const freqNorm = Math.log10(band.frequency / EQ_MIN_FREQ) / Math.log10(EQ_MAX_FREQ / EQ_MIN_FREQ);
+        this.elSliderFreq.value = Math.round(freqNorm * 1000);
+        this.elValFreq.textContent = this.formatFreq(band.frequency);
+
+        this.elSliderGain.value = band.defaultGain;
+        this.elValGain.textContent = this.formatDb(band.defaultGain);
+
+        this.elSliderQ.value = band.Q;
+        this.elValQ.textContent = band.Q.toFixed(2);
+
+        this.elSliderAmount.value = band.sidechainAmount;
+        this.elValAmount.textContent = this.formatDb(band.sidechainAmount);
+        this.elValAmount.className = `font-bold ${
+          band.sidechainAmount < 0 ? 'text-accentRose' : band.sidechainAmount > 0 ? 'text-accentEmerald' : 'text-slate-300'
+        }`;
+
+        this.elSliderDrive.value = band.sidechainDrive;
+        this.elValDrive.textContent = band.sidechainDrive.toFixed(2) + 'x';
+
+        this.elSliderSmooth.value = band.smoothing;
+        this.elValSmooth.textContent = Math.round(band.smoothing * 1000) + ' ms';
+      }
+
+      updateLiveMeterUI(band) {
+        if (!this.elModBar || !this.elModReadout) return;
+        if (!band || this.masterBypass || band.bypass) {
+          this.elModReadout.textContent = '0.0 dB';
+          this.elModBar.style.left = '50%';
+          this.elModBar.style.width = '0%';
+          return;
+        }
+        const mod = band.currentModDb;
+        this.elModReadout.textContent = (mod >= 0 ? '+' : '') + mod.toFixed(1) + ' dB';
+        const pct = Math.min(50, (Math.abs(mod) / 24) * 50);
+        if (mod < 0) {
+          this.elModBar.style.left = `${50 - pct}%`;
+          this.elModBar.style.width = `${pct}%`;
+          this.elModBar.style.backgroundColor = '#f43f5e';
+        } else {
+          this.elModBar.style.left = '50%';
+          this.elModBar.style.width = `${pct}%`;
+          this.elModBar.style.backgroundColor = '#10b981';
+        }
+      }
+
+      bindUI() {
+        if (this.uiBound) return;
+
+        this.canvasWrap = document.getElementById('sceq-canvas-wrap');
+        this.canvas = document.getElementById('canvas-sceq');
+        this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
+        this.dragTooltip = document.getElementById('sceq-drag-tooltip');
+
+        this.elBtnBypass = document.getElementById('btn-sceq-bypass');
+        this.elBtnAddBand = document.getElementById('btn-sceq-add-band');
+        this.elBandPills = document.getElementById('sceq-band-pills');
+        this.elEditorContent = document.getElementById('sceq-editor-content');
+        this.elNoBandMsg = document.getElementById('sceq-no-band-msg');
+
+        this.elBandDot = document.getElementById('sceq-band-dot');
+        this.elBandTitle = document.getElementById('sceq-band-title');
+        this.elBtnBandBypass = document.getElementById('btn-sceq-band-bypass');
+        this.elBtnBandDelete = document.getElementById('btn-sceq-band-delete');
+        this.elFilterBtns = document.querySelectorAll('.sceq-filter-btn');
+        this.elSourceSelect = document.getElementById('select-sceq-source');
+
+        this.elSliderFreq = document.getElementById('input-sceq-freq');
+        this.elValFreq = document.getElementById('val-sceq-freq');
+        this.elSliderGain = document.getElementById('input-sceq-gain');
+        this.elValGain = document.getElementById('val-sceq-gain');
+        this.elSliderQ = document.getElementById('input-sceq-q');
+        this.elValQ = document.getElementById('val-sceq-q');
+        this.elSliderAmount = document.getElementById('input-sceq-amount');
+        this.elValAmount = document.getElementById('val-sceq-amount');
+        this.elSliderDrive = document.getElementById('input-sceq-drive');
+        this.elValDrive = document.getElementById('val-sceq-drive');
+        this.elSliderSmooth = document.getElementById('input-sceq-smooth');
+        this.elValSmooth = document.getElementById('val-sceq-smooth');
+
+        this.elModBar = document.getElementById('sceq-mod-bar');
+        this.elModReadout = document.getElementById('sceq-mod-readout');
+
+        // Pointer drag handlers
+        const handlePointerDown = (e) => {
+          const pt = this.getCanvasPoint(e);
+          const hit = this.findBandAt(pt.x, pt.y);
+          if (hit) {
+            this.selectedBandId = hit.id;
+            this.draggingBand = hit;
+            this.canvas.style.cursor = 'grabbing';
+            this.renderBandPills();
+            this.syncEditorToSelectedBand();
+            this.showTooltip(hit, pt.x, pt.y);
+          }
+        };
+
+        const handlePointerMove = (e) => {
+          if (!this.canvas) return;
+          if (this.draggingBand) {
+            if (e.cancelable) e.preventDefault();
+            const pt = this.getCanvasPoint(e);
+            const newFreq = this.xToFreq(pt.x);
+            const newGain = Math.max(-18, Math.min(18, this.yToDb(pt.y)));
+            this.draggingBand.frequency = newFreq;
+            this.draggingBand.defaultGain = Math.round(newGain * 10) / 10;
+            this.syncEditorToSelectedBand();
+            this.renderBandPills();
+            this.showTooltip(this.draggingBand, pt.x, pt.y);
+            this.notifyChange();
+          } else if (e.target === this.canvas) {
+            const pt = this.getCanvasPoint(e);
+            const hit = this.findBandAt(pt.x, pt.y);
+            this.hoveredBand = hit;
+            this.canvas.style.cursor = hit ? 'grab' : 'crosshair';
+          }
+        };
+
+        const handlePointerUp = () => {
+          if (this.draggingBand) {
+            this.draggingBand = null;
+            this.canvas.style.cursor = this.hoveredBand ? 'grab' : 'crosshair';
+            this.hideTooltip();
+          }
+        };
+
+        this.canvas.addEventListener('mousedown', handlePointerDown);
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+        this.canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+        window.addEventListener('touchmove', handlePointerMove, { passive: false });
+        window.addEventListener('touchend', handlePointerUp);
+
+        this.canvas.addEventListener('wheel', (e) => {
+          const targetBand = this.hoveredBand || this.getSelectedBand();
+          if (!targetBand) return;
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.15 : -0.15;
+          const factor = targetBand.Q > 3 ? 2.5 : 1;
+          targetBand.Q = Math.round((targetBand.Q + delta * factor) * 100) / 100;
+          if (targetBand.id === this.selectedBandId) {
+            this.syncEditorToSelectedBand();
+          }
+          this.notifyChange();
+        }, { passive: false });
+
+        this.canvas.addEventListener('dblclick', (e) => {
+          const pt = this.getCanvasPoint(e);
+          if (this.findBandAt(pt.x, pt.y)) return;
+          const freq = this.xToFreq(pt.x);
+          const gain = Math.max(-18, Math.min(18, this.yToDb(pt.y)));
+          this.addBandAt(freq, gain);
+        });
+
+        // Header buttons
+        this.elBtnBypass.addEventListener('click', () => {
+          this.setMasterBypass(!this.masterBypass, true);
+        });
+
+        this.elBtnAddBand.addEventListener('click', () => {
+          this.addBandAt(600, 0);
+        });
+
+        // Band controls
+        this.elBtnBandBypass.addEventListener('click', () => {
+          const b = this.getSelectedBand();
+          if (!b) return;
+          b.bypass = !b.bypass;
+          this.renderBandPills();
+          this.syncEditorToSelectedBand();
+          this.notifyChange();
+        });
+
+        this.elBtnBandDelete.addEventListener('click', () => {
+          const b = this.getSelectedBand();
+          if (b) this.deleteBand(b.id);
+        });
+
+        this.elFilterBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const b = this.getSelectedBand();
+            if (!b) return;
+            b.type = btn.dataset.filterType;
+            this.syncEditorToSelectedBand();
+            this.notifyChange();
+          });
+        });
+
+        this.elSourceSelect.addEventListener('change', (e) => {
+          const b = this.getSelectedBand();
+          if (!b) return;
+          b.source = e.target.value;
+          if (this.initialized) this.rebuildChain();
+          this.notifyChange();
+        });
+
+        this.elSliderFreq.addEventListener('input', (e) => {
+          const b = this.getSelectedBand();
+          if (!b) return;
+          const norm = parseFloat(e.target.value) / 1000;
+          b.frequency = EQ_MIN_FREQ * Math.pow(EQ_MAX_FREQ / EQ_MIN_FREQ, norm);
+          this.elValFreq.textContent = this.formatFreq(b.frequency);
+          this.renderBandPills();
+          this.notifyChange();
+        });
+
+        this.elSliderGain.addEventListener('input', (e) => {
+          const b = this.getSelectedBand();
+          if (!b) return;
+          b.defaultGain = parseFloat(e.target.value);
+          this.elValGain.textContent = this.formatDb(b.defaultGain);
+          this.notifyChange();
+        });
+
+        this.elSliderQ.addEventListener('input', (e) => {
+          const b = this.getSelectedBand();
+          if (!b) return;
+          b.Q = parseFloat(e.target.value);
+          this.elValQ.textContent = b.Q.toFixed(2);
+          this.notifyChange();
+        });
+
+        this.elSliderAmount.addEventListener('input', (e) => {
+          const b = this.getSelectedBand();
+          if (!b) return;
+          b.sidechainAmount = parseFloat(e.target.value);
+          this.syncEditorToSelectedBand();
+          this.notifyChange();
+        });
+
+        this.elSliderDrive.addEventListener('input', (e) => {
+          const b = this.getSelectedBand();
+          if (!b) return;
+          b.sidechainDrive = parseFloat(e.target.value);
+          this.elValDrive.textContent = b.sidechainDrive.toFixed(2) + 'x';
+          this.notifyChange();
+        });
+
+        this.elSliderSmooth.addEventListener('input', (e) => {
+          const b = this.getSelectedBand();
+          if (!b) return;
+          b.smoothing = parseFloat(e.target.value);
+          this.elValSmooth.textContent = Math.round(b.smoothing * 1000) + ' ms';
+          this.notifyChange();
+        });
+
+        this.uiBound = true;
+        this.resizeCanvas();
+        this.setMasterBypass(this.masterBypass, false);
+        this.renderBandPills();
+        this.syncEditorToSelectedBand();
+      }
+    }
+
     // --- CENTRAL STATE ---
     const state = {
       isPlaying: false,
@@ -1082,7 +2465,7 @@
       scopeMode: 'dual', // 'dual' | 'sum'
 
       activeSeqId: 'factory_seq_fullon_f#1',
-      activeVoiceId: 'factory_voice_fullon_deep',
+      activeVoiceId: 'factory_voice_fullon_deep2',
       userSequences: [],
       userVoices: [],
       saveDialogTarget: null,
@@ -1107,7 +2490,7 @@
         gate: 0.72
       })),
 
-      // Synth & Phase Parameters (Modules 01-06)
+      // Synth & Phase Parameters (Modules 01-07)
       synth: {
         waveform: 'sawtooth',   // 'sawtooth' | 'square' | 'fatsawtooth'
         fatSpread: 18,          // 2..60 cents
@@ -1130,6 +2513,8 @@
         midCut: -3.5,           // -12..0 dB
         bassVol: -1.5,          // -24..6 dB
 
+        sidechainEQ: createDefaultSidechainEQ(),
+
         scEnabled: true,
         scDepth: 85,            // 0..100%
         scAttack: 2.0,          // 0.5..50.0 ms
@@ -1142,6 +2527,10 @@
         phaseInvert: false
       }
     };
+
+    const sidechainEQ = new SidechainEQ(state.synth.sidechainEQ, (serialized) => {
+      state.synth.sidechainEQ = serialized;
+    });
 
     // --- TONE.JS AUDIO ENGINE NODES ---
     const audio = {
@@ -1157,12 +2546,15 @@
       distortion: null,
       hpf: null,
       midEQ: null,
+      sidechainEQ: sidechainEQ,
       sidechainGain: null,
       polarityGain: null,
       microDelay: null,
       bassVol: null,
       bassAnalyser: null,
 
+      kickBus: null,
+      kickMuteGain: null,
       kickSynth: null,
       kickClick: null,
       kickClickGain: null,
@@ -1255,6 +2647,9 @@
         gain: state.synth.midCut
       });
 
+      // Initialize Dynamic Sidechain EQ (placed BEFORE the Sidechain Compressor)
+      audio.sidechainEQ.initAudio();
+
       audio.sidechainGain = new Tone.Gain(1.0);
       audio.polarityGain = new Tone.Gain(state.synth.phaseInvert ? -1 : 1);
       audio.microDelay = new Tone.Delay({
@@ -1264,7 +2659,7 @@
       audio.bassVol = new Tone.Volume(state.synth.bassVol);
       audio.bassAnalyser = new Tone.Analyser('waveform', 256);
 
-      // Bass Signal Chain Routing
+      // Bass Signal Chain Routing: ... -> midEQ -> SidechainEQ -> sidechainGain -> ...
       audio.stdOsc.connect(audio.stdOscGain);
       audio.fatOsc.connect(audio.fatOscGain);
       audio.stdOscGain.connect(audio.filter);
@@ -1277,14 +2672,17 @@
       audio.ampEnv.connect(audio.distortion);
       audio.distortion.connect(audio.hpf);
       audio.hpf.connect(audio.midEQ);
-      audio.midEQ.connect(audio.sidechainGain);
+      audio.midEQ.connect(audio.sidechainEQ.input);
+      audio.sidechainEQ.output.connect(audio.sidechainGain);
       audio.sidechainGain.connect(audio.polarityGain);
       audio.polarityGain.connect(audio.microDelay);
       audio.microDelay.connect(audio.bassVol);
       audio.bassVol.connect(audio.bassAnalyser);
       audio.bassVol.connect(audio.masterLimiter);
 
-      // 4x4 Reference Psytrance Kick Engine
+      // 4x4 Reference Psytrance Kick Engine (pre-mute kickBus also feeds SidechainEQ)
+      audio.kickBus = new Tone.Gain(1.0);
+      audio.kickMuteGain = new Tone.Gain(state.kickEnabled ? 1.0 : 0.0);
       audio.kickVol = new Tone.Volume(state.kickVol);
       audio.kickAnalyser = new Tone.Analyser('waveform', 256);
 
@@ -1293,7 +2691,7 @@
         octaves: 5.5,
         oscillator: { type: 'sine' },
         envelope: { attack: 0.001, decay: 0.21, sustain: 0.0, release: 0.04 }
-      }).connect(audio.kickVol);
+      }).connect(audio.kickBus);
 
       audio.kickClick = new Tone.NoiseSynth({
         noise: { type: 'white' },
@@ -1303,8 +2701,11 @@
       audio.kickClickGain = new Tone.Gain((state.kickPunch / 100) * 0.4);
       audio.kickClick.connect(clickFilter);
       clickFilter.connect(audio.kickClickGain);
-      audio.kickClickGain.connect(audio.kickVol);
+      audio.kickClickGain.connect(audio.kickBus);
 
+      audio.kickBus.connect(audio.sidechainEQ.scBuses.kick);
+      audio.kickBus.connect(audio.kickMuteGain);
+      audio.kickMuteGain.connect(audio.kickVol);
       audio.kickVol.connect(audio.kickAnalyser);
       audio.kickVol.connect(audio.masterLimiter);
 
@@ -1331,7 +2732,6 @@
         return;
       }
 
-			console.log("triggerSidechainDuck", time);
       const t0 = Math.max(time, audio.lastScScheduleEnd + 0.0001);
       const depthNorm = Math.min(1, Math.max(0, state.synth.scDepth / 100));
       const floorGain = Math.max(0.0001, 1 - depthNorm * 0.9999);
@@ -1364,8 +2764,9 @@
       }, time);
 
       // 4x4 Downbeat (Steps 0, 4, 8, 12)
+      // Always fire kickSynth into kickBus so SidechainEQ kick trigger works even when audible kick is muted
       if (stepIdx % 4 === 0) {
-        if (state.kickEnabled && audio.kickSynth) {
+        if (audio.kickSynth) {
           const kickMidi = getMidiNote(state.rootKey, 1, 0);
           const kickFreq = Math.max(40, Math.min(58, midiToFreq(kickMidi)));
           audio.kickSynth.triggerAttackRelease(kickFreq, '16n', time, 0.95);
@@ -1439,6 +2840,10 @@
       audio.midEQ.gain.value = s.midCut;
       audio.bassVol.volume.value = s.bassVol;
 
+      if (audio.sidechainEQ) {
+        audio.sidechainEQ.setMasterBypass(Boolean(s.sidechainEQ && s.sidechainEQ.bypass), false);
+      }
+
       if (!s.scEnabled) {
         audio.sidechainGain.gain.cancelScheduledValues(Tone.now());
         audio.sidechainGain.gain.setValueAtTime(1.0, Tone.now());
@@ -1447,6 +2852,9 @@
       audio.polarityGain.gain.value = s.phaseInvert ? -1 : 1;
       audio.microDelay.delayTime.value = Math.min(0.09, Math.max(0, s.microDelay / 1000));
 
+      if (audio.kickMuteGain) {
+        audio.kickMuteGain.gain.rampTo(state.kickEnabled ? 1.0 : 0.0, 0.01);
+      }
       audio.kickVol.volume.value = state.kickVol;
       audio.kickClickGain.gain.value = (state.kickPunch / 100) * 0.4;
       audio.kickSynth.pitchDecay = Math.max(0.01, state.kickDecay / 1000);
@@ -1957,6 +3365,7 @@
           ctx.restore();
         }
       }
+      sidechainEQ.renderFrame();
       requestAnimationFrame(renderOscilloscopeLoop);
     }
 
@@ -2108,7 +3517,9 @@
       const found = [...FACTORY_VOICES, ...state.userVoices].find(v => v.id === id);
       if (!found) return;
       state.activeVoiceId = found.id;
-      Object.assign(state.synth, found.params);
+      const cloned = cloneSynthParams(found.params);
+      Object.assign(state.synth, cloned);
+      sidechainEQ.loadConfig(state.synth.sidechainEQ, false);
       renderVoiceSelector();
       syncSynthUIToState();
       syncAudioEngineToState();
@@ -2175,7 +3586,7 @@
           id: newId,
           name: cleanName,
           factory: false,
-          params: { ...state.synth }
+          params: cloneSynthParams(state.synth)
         });
         state.activeVoiceId = newId;
         persistLibrariesToStorage();
@@ -2290,7 +3701,7 @@
       const kickPunchSnap = state.kickPunch;
       const kickDecaySnap = state.kickDecay;
       const stepsSnap = cloneSteps(state.steps);
-      const synthSnap = { ...state.synth };
+      const synthSnap = cloneSynthParams(state.synth);
 
       try {
         const renderedBuffer = await Tone.Offline(({ transport }) => {
@@ -2384,33 +3795,68 @@
           ampEnv.connect(distortion);
           distortion.connect(hpf);
           hpf.connect(midEQ);
-          midEQ.connect(sidechainGain);
+
+          // Offline Kick bus (always synthesized for SidechainEQ kick trigger; audible only in 'mix' mode)
+          const kickBus = new Tone.Gain(1.0);
+          const kickSynth = new Tone.MembraneSynth({
+            pitchDecay: Math.max(0.01, kickDecaySnap / 1000),
+            octaves: 5.5,
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.001, decay: 0.21, sustain: 0.0, release: 0.04 }
+          }).connect(kickBus);
+
+          const kickClick = new Tone.NoiseSynth({
+            noise: { type: 'white' },
+            envelope: { attack: 0.0005, decay: 0.011, sustain: 0, release: 0.004 }
+          });
+          const clickFilter = new Tone.Filter({ type: 'bandpass', frequency: 3600, Q: 2.0 });
+          const kickClickGain = new Tone.Gain((kickPunchSnap / 100) * 0.4);
+          kickClick.connect(clickFilter);
+          clickFilter.connect(kickClickGain);
+          kickClickGain.connect(kickBus);
+
+          if (includeKick) {
+            const kickVolNode = new Tone.Volume(kickVolSnap).connect(limiter);
+            kickBus.connect(kickVolNode);
+          }
+
+          // Offline Dynamic Sidechain EQ placed BEFORE sidechainGain
+          const eqCfg = cloneSidechainEQConfig(synthSnap.sidechainEQ);
+          const activeEqBands = eqCfg.bypass ? [] : eqCfg.bands.filter(b => !b.bypass);
+          if (activeEqBands.length === 0) {
+            midEQ.connect(sidechainGain);
+          } else {
+            const eqFilters = activeEqBands.map((b) => {
+              const flt = new Tone.Filter({
+                frequency: b.frequency,
+                type: b.type,
+                Q: b.Q,
+                gain: 0
+              });
+              const scSourceNode = b.source === 'kick' ? kickBus : b.source === 'bass' ? midEQ : null;
+              if (scSourceNode && Math.abs(b.sidechainAmount) > 0.001) {
+                const scIn = new Tone.Gain(b.sidechainDrive);
+                const follower = new Tone.Follower(b.smoothing);
+                const amt = new Tone.Multiply(b.sidechainAmount);
+                const base = new Tone.Add(b.defaultGain);
+                scSourceNode.connect(scIn);
+                scIn.chain(follower, amt, base, flt.gain);
+              } else {
+                flt.gain.value = b.defaultGain;
+              }
+              return flt;
+            });
+            midEQ.connect(eqFilters[0]);
+            for (let i = 0; i < eqFilters.length - 1; i++) {
+              eqFilters[i].connect(eqFilters[i + 1]);
+            }
+            eqFilters[eqFilters.length - 1].connect(sidechainGain);
+          }
+
           sidechainGain.connect(polarityGain);
           polarityGain.connect(microDelay);
           microDelay.connect(bassVolNode);
           bassVolNode.connect(limiter);
-
-          let kickSynth = null;
-          let kickClick = null;
-          if (includeKick) {
-            const kickVolNode = new Tone.Volume(kickVolSnap).connect(limiter);
-            kickSynth = new Tone.MembraneSynth({
-              pitchDecay: Math.max(0.01, kickDecaySnap / 1000),
-              octaves: 5.5,
-              oscillator: { type: 'sine' },
-              envelope: { attack: 0.001, decay: 0.21, sustain: 0.0, release: 0.04 }
-            }).connect(kickVolNode);
-
-            kickClick = new Tone.NoiseSynth({
-              noise: { type: 'white' },
-              envelope: { attack: 0.0005, decay: 0.011, sustain: 0, release: 0.004 }
-            });
-            const clickFilter = new Tone.Filter({ type: 'bandpass', frequency: 3600, Q: 2.0 });
-            const kickClickGain = new Tone.Gain((kickPunchSnap / 100) * 0.4);
-            kickClick.connect(clickFilter);
-            clickFilter.connect(kickClickGain);
-            kickClickGain.connect(kickVolNode);
-          }
 
           const sixteenthSec = 60 / bpmSnap / 4;
           let lastScTime = -1;
@@ -2420,13 +3866,11 @@
             const stepIdx = stepNum % 16;
 
             if (stepIdx % 4 === 0) {
-              if (includeKick && kickSynth && kickClick) {
-                const kickMidi = getMidiNote(keySnap, 1, 0);
-                const kickFreq = Math.max(40, Math.min(58, midiToFreq(kickMidi)));
-                kickSynth.triggerAttackRelease(kickFreq, '16n', time, 0.95);
-                if (kickPunchSnap > 0) {
-                  kickClick.triggerAttackRelease('64n', time, 0.85);
-                }
+              const kickMidi = getMidiNote(keySnap, 1, 0);
+              const kickFreq = Math.max(40, Math.min(58, midiToFreq(kickMidi)));
+              kickSynth.triggerAttackRelease(kickFreq, '16n', time, 0.95);
+              if (kickPunchSnap > 0) {
+                kickClick.triggerAttackRelease('64n', time, 0.85);
               }
 
               if (synthSnap.scEnabled && synthSnap.scDepth > 0) {
@@ -2586,6 +4030,7 @@
           kickToggleBtn.textContent = '4x4 KICK: OFF';
           kickToggleBtn.className = 'px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold bg-chassis text-slate-400 border border-borderSubtle transition cursor-pointer';
         }
+        syncAudioEngineToState();
       });
 
       document.getElementById('input-kick-vol').addEventListener('input', (e) => {
@@ -2634,6 +4079,8 @@
         requestAnimationFrame(() => {
           drawVcaEnvelopeCanvas();
           drawSidechainCanvas();
+          sidechainEQ.resizeCanvas();
+          sidechainEQ.renderFrame();
         });
       });
 
@@ -2748,7 +4195,7 @@
       document.getElementById('btn-voice-save').addEventListener('click', () => {
         const userVoice = state.userVoices.find(v => v.id === state.activeVoiceId);
         if (userVoice) {
-          userVoice.params = { ...state.synth };
+          userVoice.params = cloneSynthParams(state.synth);
           persistLibrariesToStorage();
           showToast(`Updated "${userVoice.name}"`);
         } else {
@@ -2771,7 +4218,7 @@
           type: 'psy-bass-voice',
           version: 1,
           name,
-          params: { ...state.synth }
+          params: cloneSynthParams(state.synth)
         }, `psy-voice-${slugify(name)}.json`);
         showToast('Exported voice patch JSON');
       });
@@ -2787,9 +4234,13 @@
             const data = JSON.parse(reader.result);
             if (!data.params || typeof data.params !== 'object') throw new Error('Invalid voice format');
             const newId = `user_voice_${Date.now()}`;
-            const merged = { ...state.synth };
+            const merged = cloneSynthParams(state.synth);
             Object.keys(merged).forEach(k => {
-              if (k in data.params) merged[k] = data.params[k];
+              if (k in data.params) {
+                merged[k] = k === 'sidechainEQ'
+                  ? cloneSidechainEQConfig(data.params[k])
+                  : data.params[k];
+              }
             });
             state.userVoices.push({
               id: newId,
@@ -3043,6 +4494,7 @@
       window.addEventListener('resize', () => {
         drawVcaEnvelopeCanvas();
         drawSidechainCanvas();
+        sidechainEQ.resizeCanvas();
       });
     }
 
@@ -3052,6 +4504,7 @@
       renderSequenceSelector();
       renderVoiceSelector();
       renderSequencerGrid();
+      sidechainEQ.bindUI();
       syncSynthUIToState();
       updateHeaderHUD();
       bindUIEvents();
