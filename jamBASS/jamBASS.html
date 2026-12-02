@@ -144,7 +144,7 @@
               <div class="text-[9px] font-mono uppercase text-slate-400">TEMPO</div>
               <div class="text-xs font-mono font-bold text-accentCyan"><span id="val-bpm">142</span> <span class="text-[10px] text-slate-400">BPM</span></div>
             </div>
-            <input id="input-bpm" type="range" min="130" max="155" step="1" value="142" class="w-20 sm:w-24" />
+            <input id="input-bpm" type="range" min="130" max="180" step="1" value="142" class="w-20 sm:w-24" />
           </div>
 
           <!-- Root Key & Octave -->
@@ -192,7 +192,7 @@
             </div>
 
             <div class="flex items-center gap-2">
-              <div class="w-16">
+              <div class="w-20">
                 <div class="flex justify-between text-[9px] font-mono text-slate-400">
                   <span>LVL</span>
                   <span id="val-kick-vol" class="text-accentAmber">-2.0dB</span>
@@ -200,7 +200,7 @@
                 <input id="input-kick-vol" type="range" min="-24" max="6" step="0.5" value="-2" class="w-full slider-amber" />
               </div>
 
-              <div class="w-16">
+              <div class="w-20">
                 <div class="flex justify-between text-[9px] font-mono text-slate-400">
                   <span>PUNCH</span>
                   <span id="val-kick-punch" class="text-accentAmber">65%</span>
@@ -208,7 +208,7 @@
                 <input id="input-kick-punch" type="range" min="0" max="100" step="1" value="65" class="w-full slider-amber" />
               </div>
 
-              <div class="w-16">
+              <div class="w-20">
                 <div class="flex justify-between text-[9px] font-mono text-slate-400">
                   <span>P.DEC</span>
                   <span id="val-kick-decay" class="text-accentAmber">36ms</span>
@@ -774,6 +774,112 @@
     };
 
     const FACTORY_SEQUENCES = [
+    	{
+				id: 'factory_seq_fullon_f#1',
+        name: 'Full-on F#1',
+        factory: true,
+        bpm: 145,
+        rootKey: 'F#',
+        octave: 1,
+			  steps: [
+			    {
+			      "active": false,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.1
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.68
+			    },
+			    {
+			      "active": true,
+			      "accent": true,
+			      "semitone": 3,
+			      "gate": 1
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.3
+			    },
+			    {
+			      "active": false,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.68
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.68
+			    },
+			    {
+			      "active": true,
+			      "accent": true,
+			      "semitone": 5,
+			      "gate": 0.7
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 3,
+			      "gate": 0.7
+			    },
+			    {
+			      "active": false,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.68
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.68
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 2,
+			      "gate": 0.5
+			    },
+			    {
+			      "active": true,
+			      "accent": true,
+			      "semitone": 6,
+			      "gate": 0.1
+			    },
+			    {
+			      "active": false,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.68
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 0.68
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 3,
+			      "gate": 0.5
+			    },
+			    {
+			      "active": true,
+			      "accent": false,
+			      "semitone": 0,
+			      "gate": 1
+			    }
+			  ]
+			},
       {
         id: 'factory_seq_rolling',
         name: 'Rolling 16th',
@@ -841,10 +947,76 @@
           { active: true,  accent: true,  semitone: 10, gate: 0.75 },
           { active: true,  accent: true,  semitone: 12, gate: 0.85 }
         ]
-      }
+      },
     ];
 
     const FACTORY_VOICES = [
+  		{
+      	id: 'factory_voice_fullon_deep',
+      	name: 'Full-on Deep',
+      	factory: true,
+  			params: {
+			    "waveform": "sawtooth",
+			    "fatSpread": 18,
+			    "subMix": 28,
+			    "phaseRetrig": true,
+			    "cutoff": 249,
+			    "resonance": 0.5,
+			    "envAmt": 0,
+			    "fltDecay": 15,
+			    "accentBoost": 73,
+			    "ampAttack": 2,
+			    "ampDecay": 321,
+			    "ampSustain": 0.38,
+			    "ampRelease": 152,
+			    "drive": 20,
+			    "hpf": 37,
+			    "midCut": -2,
+			    "bassVol": -0.5,
+			    "scEnabled": true,
+			    "scDepth": 85,
+			    "scAttack": 0.5,
+			    "scHold": 91,
+			    "scRelease": 10,
+			    "scCurve": "exponential",
+			    "startPhase": 0,
+			    "microDelay": 0,
+			    "phaseInvert": false
+			  }
+      },
+      {
+      	id: 'factory_voice_fullon_deep2',
+      	name: 'Full-on Deep2',
+      	factory: true,
+  			params: {
+			    "waveform": "sawtooth",
+			    "fatSpread": 18,
+			    "subMix": 32,
+			    "phaseRetrig": true,
+			    "cutoff": 133,
+			    "resonance": 0.5,
+			    "envAmt": 0,
+			    "fltDecay": 15,
+			    "accentBoost": 35,
+			    "ampAttack": 2,
+			    "ampDecay": 152,
+			    "ampSustain": 0.32,
+			    "ampRelease": 45,
+			    "drive": 27,
+			    "hpf": 39,
+			    "midCut": -1.5,
+			    "bassVol": -1.5,
+			    "scEnabled": true,
+			    "scDepth": 85,
+			    "scAttack": 2,
+			    "scHold": 15,
+			    "scRelease": 75,
+			    "scCurve": "exponential",
+			    "startPhase": 0,
+			    "microDelay": 0,
+			    "phaseInvert": false
+			  }
+      },
       {
         id: 'factory_voice_classic',
         name: 'Classic Rolling Saw',
@@ -896,7 +1068,7 @@
           scEnabled: true, scDepth: 80, scAttack: 2.5, scHold: 10, scRelease: 70, scCurve: 'exponential',
           startPhase: 0, microDelay: 0.0, phaseInvert: false
         }
-      }
+      },
     ];
 
     // --- CENTRAL STATE ---
@@ -909,8 +1081,8 @@
       currentStep: -1,
       scopeMode: 'dual', // 'dual' | 'sum'
 
-      activeSeqId: 'factory_seq_rolling',
-      activeVoiceId: 'factory_voice_classic',
+      activeSeqId: 'factory_seq_fullon_f#1',
+      activeVoiceId: 'factory_voice_fullon_deep',
       userSequences: [],
       userVoices: [],
       saveDialogTarget: null,
@@ -1159,6 +1331,7 @@
         return;
       }
 
+			console.log("triggerSidechainDuck", time);
       const t0 = Math.max(time, audio.lastScScheduleEnd + 0.0001);
       const depthNorm = Math.min(1, Math.max(0, state.synth.scDepth / 100));
       const floorGain = Math.max(0.0001, 1 - depthNorm * 0.9999);
