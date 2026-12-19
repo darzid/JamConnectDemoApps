@@ -1,227 +1,294 @@
-    :root {
-      --chassis-bg: #141416;
-      --panel-bg: #1c1c20;
-      --panel-border: #2c2c32;
-      --accent-amber: #f59e0b;
-      --accent-vermilion: #ef4444;
-      --accent-mint: #10b981;
-      --accent-cyan: #06b6d4;
-      --silkscreen: #d4d4d8;
-      --silkscreen-dim: #71717a;
-    }
+:root {
+  --chassis-bg: #0F131A;
+  --oled-surface: #0A0E14;
+  --oled-surface-elevated: #151B24;
+  --oled-outline: #283242;
+  --oled-on-surface: #E6ECF5;
+  --accent-gold: #FBBF24;
+  --accent-amber: #FF8C56;
+  --accent-vermilion: #ef4444;
+  --accent-mint: #62DF7D;
+  --accent-cyan: #7DD3FC;
+  --metal-border: #363A40;
+}
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
 
-    body {
-      background-color: var(--chassis-bg);
-      color: var(--silkscreen);
-      font-family: 'Space Grotesk', system-ui, sans-serif;
-      background-image:
-        radial-gradient(circle at 20% 0%, rgba(245, 158, 11, 0.06), transparent 45%),
-        radial-gradient(circle at 80% 100%, rgba(239, 68, 68, 0.05), transparent 45%);
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
+body {
+  background-color: var(--chassis-bg);
+  color: var(--oled-on-surface);
+  font-family: 'Recursive', system-ui, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
 
-    .font-mono-tech {
-      font-family: 'JetBrains Mono', monospace;
-    }
+.font-display-hw {
+  font-family: 'Archivo', sans-serif;
+}
 
-    /* Hardware panel styling */
-    .hw-panel {
-      background: linear-gradient(180deg, #202025 0%, #19191d 100%);
-      border: 1px solid #2e2e36;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.04),
-        0 8px 24px rgba(0, 0, 0, 0.45);
-    }
+.font-mono-tech {
+  font-family: 'Spline Sans Mono', monospace;
+}
 
-    .hw-inset {
-      background: #121215;
-      border: 1px solid #27272d;
-      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
-    }
+/* Brushed gunmetal steel faceplate */
+.brushed-gunmetal {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 1px,
+      rgba(0, 0, 0, 0.05) 1px,
+      rgba(0, 0, 0, 0.05) 2px
+    ),
+    linear-gradient(165deg, #7E858E 0%, #636972 52%, #4B5058 100%);
+  border: 1px solid #363A40;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 8px 24px rgba(0, 0, 0, 0.5);
+}
 
-    /* Tactile hardware button */
-    .hw-btn {
-      background: linear-gradient(180deg, #2c2c34 0%, #222228 100%);
-      border: 1px solid #3a3a44;
-      box-shadow:
-        0 2px 0 #0d0d10,
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.12s ease, background 0.12s ease;
-      user-select: none;
-    }
+/* Recessed gunmetal sub-panel (maps to .hw-panel inside chassis) */
+.hw-panel,
+.brushed-gunmetal-recess {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 1px,
+      rgba(0, 0, 0, 0.04) 1px,
+      rgba(0, 0, 0, 0.04) 2px
+    ),
+    linear-gradient(180deg, #444A52 0%, #525861 100%);
+  border: 1px solid #363A40;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.38),
+    0 1px 0 rgba(255, 255, 255, 0.16);
+}
 
-    .hw-btn:active,
-    .hw-btn.pressed {
-      transform: translateY(1px);
-      box-shadow: 0 1px 0 #0d0d10, inset 0 1px 3px rgba(0, 0, 0, 0.5);
-    }
+/* OLED recessed display & inset container */
+.oled-bezel,
+.hw-inset {
+  background: var(--oled-surface);
+  border: 1px solid var(--oled-outline);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.12);
+}
 
-    .hw-btn-amber {
-      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
-      border-color: #fbbf24;
-      color: #141416;
-      box-shadow: 0 2px 0 #78350f, 0 0 14px rgba(245, 158, 11, 0.25);
-    }
+/* Tactile hardware key */
+.hw-btn,
+.tactile-key-dark {
+  background: linear-gradient(180deg, #27303F 0%, #151B24 100%);
+  border: 1px solid var(--oled-outline);
+  color: var(--oled-on-surface);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, border-color 0.09s ease-out, background 0.09s ease-out;
+  user-select: none;
+}
 
-    .hw-btn-red {
-      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
-      border-color: #f87171;
-      color: #ffffff;
-      box-shadow: 0 2px 0 #7f1d1d, 0 0 14px rgba(239, 68, 68, 0.3);
-    }
+.hw-btn:hover {
+  border-color: #475569;
+}
 
-    /* Step Sequencer Pads */
-    .step-pad {
-      position: relative;
-      background: linear-gradient(180deg, #27272e 0%, #1d1d22 100%);
-      border: 1px solid #34343e;
-      box-shadow: 0 3px 0 #0e0e11, inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      transition: all 0.08s ease;
-      user-select: none;
-      touch-action: manipulation;
-    }
+.hw-btn:active,
+.hw-btn.pressed,
+.tactile-key-dark:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.65),
+    inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
 
-    .step-pad.beat-marker {
-      border-top: 2px solid #52525b;
-    }
+.hw-btn-amber {
+  background: linear-gradient(180deg, #FBBF24 0%, #D97706 100%);
+  border-color: #FDE68A;
+  color: #3B2800;
+  box-shadow: 0 2px 0 #78350f, 0 0 14px rgba(251, 191, 36, 0.25);
+}
 
-    .step-pad.active {
-      background: linear-gradient(180deg, #3b2d18 0%, #2a1f10 100%);
-      border-color: #f59e0b;
-      box-shadow: 0 3px 0 #0e0e11, 0 0 12px rgba(245, 158, 11, 0.22), inset 0 1px 0 rgba(251, 191, 36, 0.25);
-    }
+.hw-btn-red {
+  background: linear-gradient(180deg, #FF8C56 0%, #DC2626 100%);
+  border-color: #FCA5A5;
+  color: #ffffff;
+  box-shadow: 0 2px 0 #7f1d1d, 0 0 14px rgba(239, 68, 68, 0.3);
+}
 
-    .step-pad.out-of-range {
-      opacity: 0.32;
-    }
+/* Step Sequencer Pads */
+.step-pad {
+  position: relative;
+  background: var(--oled-surface-elevated);
+  border: 1px solid var(--oled-outline);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: all 0.08s ease;
+  user-select: none;
+  touch-action: manipulation;
+}
 
-    .step-pad.selected-plock {
-      outline: 2px solid #06b6d4;
-      outline-offset: 1px;
-    }
+.step-pad.beat-marker {
+  border-top: 2px solid #64748B;
+}
 
-    .step-pad.playing {
-      border-color: #ffffff !important;
-      box-shadow: 0 0 16px rgba(255, 255, 255, 0.45), inset 0 0 8px rgba(255, 255, 255, 0.25) !important;
-    }
+.step-pad.active {
+  background: var(--oled-surface);
+  border-color: var(--accent-gold);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.7), 0 0 10px rgba(251, 191, 36, 0.2), inset 0 1px 0 rgba(251, 191, 36, 0.22);
+}
 
-    /* LED indicators */
-    .led {
-      width: 8px;
-      height: 8px;
-      border-radius: 9999px;
-      background: #27272a;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
-      transition: background 0.06s ease, box-shadow 0.06s ease;
-    }
+.step-pad.out-of-range {
+  opacity: 0.32;
+}
 
-    .led.on-amber {
-      background: #fbbf24;
-      box-shadow: 0 0 8px #f59e0b, inset 0 0 2px #fff;
-    }
+.step-pad.selected-plock {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 1px;
+}
 
-    .led.on-red {
-      background: #f87171;
-      box-shadow: 0 0 8px #ef4444, inset 0 0 2px #fff;
-    }
+.step-pad.playing {
+  border-color: #ffffff !important;
+  box-shadow: 0 0 16px rgba(255, 255, 255, 0.45), inset 0 0 8px rgba(255, 255, 255, 0.25) !important;
+}
 
-    .led.on-mint {
-      background: #34d399;
-      box-shadow: 0 0 8px #10b981, inset 0 0 2px #fff;
-    }
+/* LED indicators */
+.led {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--oled-outline);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+  transition: background 0.06s ease, box-shadow 0.06s ease;
+}
 
-    .led.on-cyan {
-      background: #22d3ee;
-      box-shadow: 0 0 8px #06b6d4, inset 0 0 2px #fff;
-    }
+.led.on-amber {
+  background: var(--accent-gold);
+  box-shadow: 0 0 8px #FBBF24, inset 0 0 2px #fff;
+}
 
-    /* Rotary Knob Container */
-    .knob-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      user-select: none;
-      touch-action: none;
-    }
+.led.on-red {
+  background: var(--accent-amber);
+  box-shadow: 0 0 8px #FF8C56, inset 0 0 2px #fff;
+}
 
-    .knob-svg {
-      cursor: ns-resize;
-      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6));
-    }
+.led.on-mint {
+  background: var(--accent-mint);
+  box-shadow: 0 0 8px #62DF7D, inset 0 0 2px #fff;
+}
 
-    /* Range slider styling */
-    input[type='range'].hw-slider {
-      -webkit-appearance: none;
-      appearance: none;
-      background: #111114;
-      height: 6px;
-      border-radius: 9999px;
-      border: 1px solid #2e2e36;
-      outline: none;
-    }
+.led.on-cyan {
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px #7DD3FC, inset 0 0 2px #fff;
+}
 
-    input[type='range'].hw-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 14px;
-      height: 14px;
-      border-radius: 9999px;
-      background: #f59e0b;
-      border: 2px solid #fef3c7;
-      cursor: pointer;
-      box-shadow: 0 0 6px rgba(245, 158, 11, 0.5);
-    }
+/* Rotary Knob Container & Brushed Metal Bezel */
+.knob-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  user-select: none;
+  touch-action: none;
+}
 
-    /* Capture flash animation */
-    @keyframes capturePulse {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-      70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-    }
+.metal-knob-bezel {
+  background: conic-gradient(from 135deg, #F1F5F9, #8E99A8, #E4E9F0, #64748B, #F1F5F9);
+  box-shadow:
+    0 3px 6px rgba(15, 23, 42, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.8);
+}
 
-    .capture-flash {
-      animation: capturePulse 0.45s ease-out;
-    }
+.knob-svg {
+  cursor: ns-resize;
+}
 
-    /* Hardware Module Tabs */
-    .tab-btn {
-      background: linear-gradient(180deg, #222228 0%, #19191e 100%);
-      border: 1px solid #2e2e36;
-      color: #a1a1aa;
-      transition: all 0.12s ease;
-    }
+/* Studio Range Slider */
+input[type='range'].hw-slider,
+.studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #151B24;
+  border: 1px solid #283242;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+  outline: none;
+}
 
-    .tab-btn:hover {
-      color: #f4f4f5;
-      border-color: #3f3f4a;
-    }
+input[type='range'].hw-slider::-webkit-slider-thumb,
+.studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #F8FAFC 0%, #94A3B8 100%);
+  border: 2px solid #0A0E14;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
 
-    .tab-btn.tab-active {
-      background: linear-gradient(180deg, #322819 0%, #241c11 100%);
-      border-color: #f59e0b;
-      color: #fbbf24;
-      box-shadow: 0 0 14px rgba(245, 158, 11, 0.16), inset 0 1px 0 rgba(251, 191, 36, 0.2);
-    }
+input[type='range'].hw-slider::-moz-range-thumb,
+.studio-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #F8FAFC 0%, #94A3B8 100%);
+  border: 2px solid #0A0E14;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
 
-    /* Custom subtle scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #121215;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #33333c;
-      border-radius: 3px;
-    }
-    
-    #master-bus {
-      input[type="range"] { margin-left: auto; }
-    }
+/* Capture flash animation */
+@keyframes capturePulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 140, 86, 0.75); }
+  70% { box-shadow: 0 0 0 14px rgba(255, 140, 86, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 140, 86, 0); }
+}
+
+.capture-flash {
+  animation: capturePulse 0.45s ease-out;
+}
+
+/* Hardware Module Tabs */
+.tab-btn {
+  background: linear-gradient(180deg, #27303F 0%, #151B24 100%);
+  border: 1px solid var(--oled-outline);
+  color: var(--oled-on-surface);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: all 0.09s ease-out;
+}
+
+.tab-btn:hover {
+  border-color: #64748B;
+}
+
+.tab-btn.tab-active {
+  background: linear-gradient(180deg, #1E293B 0%, #0A0E14 100%);
+  border-color: var(--oled-outline);
+  border-top: 2px solid var(--accent-gold);
+  color: var(--accent-gold);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0A0E14;
+}
+::-webkit-scrollbar-thumb {
+  background: #283242;
+  border-radius: 3px;
+}
+
+#master-bus input[type="range"] {
+  margin-left: auto;
+}

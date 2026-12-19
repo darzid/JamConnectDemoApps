@@ -1,5 +1,5 @@
 /**
- * Zero-Reflow, Auto-Idling, HiDPI Master Oscilloscope
+ * Zero-Reflow, Auto-Idling, HiDPI Master Oscilloscope (OLED Styled)
  */
 export class Oscilloscope {
   constructor({ canvasId, getWaveform, isPlaying, isAudioReady }) {
@@ -12,7 +12,7 @@ export class Oscilloscope {
     this.rafId = 0;
     this.silentFrames = 0;
     this.width = 180;
-    this.height = 36;
+    this.height = 44;
     this.canvas = null;
     this.ctx = null;
 
@@ -50,7 +50,7 @@ export class Oscilloscope {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const rect = this.canvas.getBoundingClientRect();
     this.width = Math.max(100, Math.floor(rect.width || 180));
-    this.height = Math.max(32, Math.floor(rect.height || 36));
+    this.height = Math.max(32, Math.floor(rect.height || 44));
     const targetW = Math.floor(this.width * dpr);
     const targetH = Math.floor(this.height * dpr);
 
@@ -63,14 +63,16 @@ export class Oscilloscope {
 
   drawFlatline() {
     if (!this.ctx) return;
-    this.ctx.fillStyle = '#0e0e11';
+    this.ctx.fillStyle = '#151B24';
     this.ctx.fillRect(0, 0, this.width, this.height);
-    this.ctx.strokeStyle = 'rgba(245, 158, 11, 0.22)';
-    this.ctx.lineWidth = 1.2;
+    this.ctx.strokeStyle = '#283242';
+    this.ctx.lineWidth = 1;
+    this.ctx.setLineDash([3, 3]);
     this.ctx.beginPath();
     this.ctx.moveTo(0, this.height / 2);
     this.ctx.lineTo(this.width, this.height / 2);
     this.ctx.stroke();
+    this.ctx.setLineDash([]);
   }
 
   _renderFrame() {
@@ -82,18 +84,20 @@ export class Oscilloscope {
     const w = this.width;
     const h = this.height;
 
-    this.ctx.fillStyle = '#0e0e11';
+    this.ctx.fillStyle = '#151B24';
     this.ctx.fillRect(0, 0, w, h);
 
-    this.ctx.strokeStyle = 'rgba(245, 158, 11, 0.16)';
+    this.ctx.strokeStyle = '#283242';
     this.ctx.lineWidth = 1;
+    this.ctx.setLineDash([3, 3]);
     this.ctx.beginPath();
     this.ctx.moveTo(0, h / 2);
     this.ctx.lineTo(w, h / 2);
     this.ctx.stroke();
+    this.ctx.setLineDash([]);
 
-    this.ctx.strokeStyle = '#fbbf24';
-    this.ctx.lineWidth = 1.6;
+    this.ctx.strokeStyle = '#FBBF24';
+    this.ctx.lineWidth = 1.75;
     this.ctx.beginPath();
 
     let peak = 0;
@@ -109,7 +113,6 @@ export class Oscilloscope {
     }
     this.ctx.stroke();
 
-    // Auto-idle when transport is stopped and reverb/delay tail decays to silence
     if (!this.isPlaying() && peak < 0.0012) {
       this.silentFrames++;
       if (this.silentFrames > 24) {

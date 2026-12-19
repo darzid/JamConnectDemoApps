@@ -8,6 +8,11 @@ export class JamMidiApp {
     
     this.jcClient = null;
     
+    this.scanButton = document.getElementById("scan");
+    this.scanButton.addEventListener("click", () => {
+      alert("scan")
+      this.retrieveMidiDevices()
+    });
     this.midiHint = document.getElementById("midi-hint");
     this.midiLog = document.getElementById("midi-log");
     
@@ -50,12 +55,21 @@ export class JamMidiApp {
   }
   
   retrieveMidiDevices() {
+    console.log(WebMidi.inputs)
     let devicesFound = false;
     if (WebMidi.inputs.length > 0) {
       devicesFound = true;
+      console.log("devices found")
       WebMidi.inputs.forEach((inputDevice, index) => {
-        this.midiInputsContainer.innerHTML += `<button class="midi-device toggle-button" name="${inputDevice.name}">${index}: ${inputDevice.manufacturer} - ${inputDevice.name}</button>`;
+        console.log("adding input")
+        this.midiInputsContainer.innerHTML += 
+        `<button class="midi-device toggle-button" name="${inputDevice.name}">${index}: ${inputDevice.manufacturer} - ${inputDevice.name}</button>`;
+        document.getElementById("midi-inputs2").innerHTML += 
+        `<button class="midi-device toggle-button" name="${inputDevice.name}">${index}: ${inputDevice.manufacturer} - ${inputDevice.name}</button>`;
+      
+        
       });
+      
     }
     
     if (WebMidi.outputs.length > 0) {

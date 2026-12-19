@@ -44,6 +44,11 @@ export class AudioGraph {
     this.roomReverbReturn = null;
 
     this.seqLoop = null;
+    
+    this.contextConfigured = false;
+    this.fillVerbConnected = false;
+    this.fillVerbDisconnectTimer = 0;
+
   }
 
   // ---------------------------------------------------------------------------
@@ -326,6 +331,14 @@ export class AudioGraph {
   // ---------------------------------------------------------------------------
 
   async ensureReady() {
+    if (!this.contextConfigured) {
+      this.contextConfigured = true;
+      Tone.setContext(new Tone.Context({
+        latencyHint: 'playback',
+        lookAhead: 0.12
+      }));
+    }
+
     const ctx = Tone.getContext();
     try {
       await Tone.start();
@@ -347,10 +360,10 @@ export class AudioGraph {
       transport.swing = this.state.swing;
       transport.swingSubdivision = '16n';
 
-      // Master Chain: MasterBus -> Master Fill Filter -> 8-Beat Fill Reverb -> Soft Drive -> Compressor -> Limiter -> Destination
-      this.masterBus = new Tone.Gain(0.95);
+      // Extra headroom prevents Bluetooth AAC/SBC inter-sample clipping
+      this.masterBus = new Tone.Gain(0.78);
 
-      // 1) Master Mix Filter with click-free dry/wet bypass
+      // 1) Master Mix Filter
       this.masterFilter = new Tone.Filter({
         type: this.state.fillFilterMode,
         frequency: this.state.fillFilterCutoff,
@@ -366,7 +379,7 @@ export class AudioGraph {
       this.masterFilter.connect(this.masterFilterWet);
       this.masterFilterWet.connect(this.masterFilterOut);
 
-      // 2) Master 8-Beat Expanding Room Reverb (3 pre-baked native convolvers)
+      // 2) Master 8-Beat Expanding Room Reverb (inputs disconnected until active!)
       this.fillVerbSmall = new Tone.Reverb({ decay: 0.45, preDelay: 0.005, wet: 1.0 });
       this.fillVerbMed = new Tone.Reverb({ decay: 2.2, preDelay: 0.015, wet: 1.0 });
       this.fillVerbLarge = new Tone.Reverb({ decay: 6.5, preDelay: 0.030, wet: 1.0 });
@@ -377,30 +390,24 @@ export class AudioGraph {
       this.fillVerbDry = new Tone.Gain(1.0);
       this.fillVerbWet = new Tone.Gain(0);
       this.fillVerbOut = new Tone.Gain(1.0);
-      this.fillVerbDelay = new Tone.PingPongDelay({delayTime: "4n", wet: 0});
+      this.fillVerbDelay = new Tone.PingPongDelay({ delayTime: '4n', wet: 0 });
 
       this.masterFilterOut.connect(this.fillVerbDry);
       this.fillVerbDry.connect(this.fillVerbOut);
 
-      this.masterFilterOut.connect(this.fillVerbSmall);
       this.fillVerbSmall.connect(this.fillVerbSmallGain);
       this.fillVerbSmallGain.connect(this.fillVerbWet);
-
-      this.masterFilterOut.connect(this.fillVerbMed);
       this.fillVerbMed.connect(this.fillVerbMedGain);
       this.fillVerbMedGain.connect(this.fillVerbWet);
-
-      this.masterFilterOut.connect(this.fillVerbLarge);
       this.fillVerbLarge.connect(this.fillVerbLargeGain);
       this.fillVerbLargeGain.connect(this.fillVerbWet);
-
       this.fillVerbWet.connect(this.fillVerbOut);
-      
+
       this.fillVerbOut.connect(this.fillVerbDelay);
-      
-      // 3) Master Drive, Compression & Limiting
+
+      // 3) Master Drive (no 2x oversample on mobile), Compression & -2dB Limiter
       this.masterDrive = new Tone.WaveShaper(this.makeShaperCurve(this.state.masterPunch * 0.55, 0), SHAPER_SAMPLES);
-      this.masterDrive.oversample = '2x';
+      this.masterDrive.oversample = 'none';
       this.masterCompressor = new Tone.Compressor({
         threshold: -16,
         ratio: this.state.masterCompRatio,
@@ -408,13 +415,13 @@ export class AudioGraph {
         release: this.state.masterCompRelease,
         knee: this.state.masterCompKnee,
       });
-      this.masterLimiter = new Tone.Limiter(-1.0);
+      this.masterLimiter = new Tone.Limiter(-2.0);
       this.masterWaveform = new Tone.Waveform(128);
 
       this.fillVerbDelay.chain(this.masterDrive, this.masterCompressor, this.masterLimiter, Tone.getDestination());
       this.masterLimiter.connect(this.masterWaveform);
 
-      // Global Send FX: Tempo-Synced Dub PingPong Delay & Native-Convolver Room Reverb
+      // Global Send FX
       this.dubDelay = new Tone.PingPongDelay({
         delayTime: Math.min(1.45, (60 / this.state.bpm) * 0.75),
         maxDelay: 1.5,
@@ -437,9 +444,13 @@ export class AudioGraph {
       this.roomReverbReturn = new Tone.Gain(this.state.masterReverbMix);
       this.roomReverb.chain(this.roomReverbDamp, this.roomReverbReturn, this.masterBus);
 
-      // Build per-track audio strips
+      // Build per-track audio strips with a native GainNode entry point
+      const rawCtx = Tone.getContext().rawContext;
       this.tracks.forEach((tr) => {
+        const nativeInput = rawCtx.createGain();
         const input = new Tone.Gain(1.0);
+        Tone.connect(nativeInput, input);
+
         const shaper = new Tone.WaveShaper(this.makeShaperCurve(tr.drive, tr.crush), SHAPER_SAMPLES);
         const vol = new Tone.Gain(tr.volume);
         const delaySend = new Tone.Gain(tr.delaySend);
@@ -455,10 +466,9 @@ export class AudioGraph {
         vol.connect(reverbSend);
         reverbSend.connect(this.roomReverb);
 
-        tr.audioNodes = { input, shaper, vol, delaySend, reverbSend };
+        tr.audioNodes = { nativeInput, input, shaper, vol, delaySend, reverbSend };
       });
 
-      // Self-sample all 6 initial kit pieces + generate convolution IRs in parallel
       await Promise.all([
         this.roomReverb.ready,
         this.fillVerbSmall.ready,
@@ -472,7 +482,6 @@ export class AudioGraph {
         })
       ]);
 
-      // Main 16th-note sequencer clock
       this.seqLoop = new Tone.Loop((time) => {
         this.onSequencerStep(time);
       }, '16n');
@@ -486,6 +495,8 @@ export class AudioGraph {
 
     return this.initPromise;
   }
+
+  
 
   // ---------------------------------------------------------------------------
   // Sample Triggering & Sequencer Clock
@@ -525,11 +536,16 @@ export class AudioGraph {
     envGain.gain.setValueAtTime(velocity, t);
     if (tr.decay < 0.98) {
       envGain.gain.setValueAtTime(velocity, t + effectiveDur * 0.65);
-      envGain.gain.exponentialRampToValueAtTime(0.0008, t + effectiveDur);
+      envGain.gain.exponentialRampToValueAtTime(0.0001, t + effectiveDur);
+    } else {
+      const fadeStart = Math.max(t + 0.004, t + effectiveDur - 0.004);
+      envGain.gain.setValueAtTime(velocity, fadeStart);
+      envGain.gain.linearRampToValueAtTime(0.0001, t + effectiveDur);
     }
 
     src.connect(envGain);
-    Tone.connect(envGain, tr.audioNodes.input);
+    envGain.connect(tr.audioNodes.nativeInput);
+
 
     src.start(t);
     src.stop(t + effectiveDur + 0.02);
@@ -754,21 +770,34 @@ export class AudioGraph {
     this.masterFilterWet.gain.rampTo(this.state.fillFilterOn ? 1 : 0, 0.015);
   }
 
+  _setFillVerbConnected(on) {
+    if (!this.masterFilterOut) return;
+    if (on && !this.fillVerbConnected) {
+      clearTimeout(this.fillVerbDisconnectTimer);
+      this.masterFilterOut.connect(this.fillVerbSmall);
+      this.masterFilterOut.connect(this.fillVerbMed);
+      this.masterFilterOut.connect(this.fillVerbLarge);
+      this.fillVerbConnected = true;
+    } else if (!on && this.fillVerbConnected) {
+      try {
+        this.masterFilterOut.disconnect(this.fillVerbSmall);
+        this.masterFilterOut.disconnect(this.fillVerbMed);
+        this.masterFilterOut.disconnect(this.fillVerbLarge);
+      } catch (_) {}
+      this.fillVerbConnected = false;
+    }
+  }
+
   applyFillReverbProgress(p, beatsDone) {
-    
+    this._setFillVerbConnected(true);
+
     if (beatsDone >= 7) {
-      // When the fill reverb is almost at the end,
-      // then start decreasing the reverb effect,
-      // else the end of the reverb sounds too abrupt
-      let p2 = 0.8 - (p - 0.8);
-      console.log("beatsDone", beatsDone, p2)
+      const p2 = 0.8 - (p - 0.8);
       this.fillVerbDelay.wet.rampTo(0.5);
-      if (beatsDone == 8)
-        this.fillVerbDelay.wet.rampTo(0, "2n");
+      if (beatsDone === 8) this.fillVerbDelay.wet.rampTo(0, '2n');
       p = p2;
     }
-    
-      
+
     if (!this.fillVerbWet || !this.fillVerbDry) return;
     const gSmall = Math.max(0, 1 - p * 2.1);
     const gMed = Math.sin(p * Math.PI);
@@ -790,7 +819,13 @@ export class AudioGraph {
     this.fillVerbSmallGain.gain.rampTo(0, 0.08);
     this.fillVerbMedGain.gain.rampTo(0, 0.08);
     this.fillVerbLargeGain.gain.rampTo(0, 0.08);
+
+    clearTimeout(this.fillVerbDisconnectTimer);
+    this.fillVerbDisconnectTimer = setTimeout(() => {
+      if (!this.state.fillVerbRunning) this._setFillVerbConnected(false);
+    }, 120);
   }
+
 
   getWaveform() {
     return this.masterWaveform;
