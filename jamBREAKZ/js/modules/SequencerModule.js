@@ -1,16 +1,19 @@
 import { MAX_STEPS, createEmptyStep } from '../constants.js';
 
 /**
- * Module 01: 16-Step Breakbeat Sequencer & P-Lock / Ratchet Inspector
+ * Module 01: 16-Step Breakbeat Sequencer, P-Lock Inspector & OLED Progress Bar
  */
 export class SequencerModule {
   constructor(app, audio) {
     this.app = app;
     this.audio = audio;
     this.stepPadRefs = [];
+    this.oledStepRefs = [];
+    this.oledCounterEl = null;
   }
 
   init() {
+    this.initOledStepBar();
     this.initStepGrid();
     this.bindEvents();
   }
@@ -18,6 +21,50 @@ export class SequencerModule {
   sync() {
     this.renderStepGrid();
     this.syncPlockInspector();
+  }
+
+  initOledStepBar() {
+    const bar = document.getElementById('oled-step-bar');
+    this.oledCounterEl = document.getElementById('oled-step-counter');
+    if (!bar) return;
+
+    bar.innerHTML = '';
+    this.oledStepRefs.length = 0;
+
+    for (let i = 0; i < MAX_STEPS; i++) {
+      const seg = document.createElement('span');
+      seg.className = 'h-2 rounded-[2px] bg-oled-outline transition-colors duration-75';
+      bar.appendChild(seg);
+      this.oledStepRefs.push(seg);
+    }
+  }
+
+  updateOledStep(i) {
+    const seg = this.oledStepRefs[i];
+    if (!seg) return;
+
+    const tr = this.app.tracks[this.app.state.selectedTrack];
+    const st = tr.steps[i];
+    const outOfRange = i >= tr.length;
+    const isPlaying = this.app.state.currentStep === i;
+    const hasPlock = st.ratchet > 1 || st.pitch !== 0 || st.prob < 100 || st.micro !== 0 || st.reverse;
+
+    let colorClass = 'bg-oled-outline';
+    if (isPlaying) {
+      colorClass = 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.85)]';
+    } else if (st.active) {
+      colorClass = hasPlock ? 'bg-oled-blue' : 'bg-oled-gold';
+    }
+
+    seg.className = `h-2 rounded-[2px] transition-colors duration-75 ${colorClass} ${outOfRange ? 'opacity-25' : ''}`;
+  }
+
+  updateOledCounter(stepIdx) {
+    if (!this.oledCounterEl) return;
+    const tr = this.app.tracks[this.app.state.selectedTrack];
+    const lenStr = String(tr.length).padStart(2, '0');
+    const curStr = stepIdx >= 0 ? String(stepIdx + 1).padStart(2, '0') : '00';
+    this.oledCounterEl.textContent = `${curStr} / ${lenStr}`;
   }
 
   initStepGrid() {
@@ -108,6 +155,8 @@ export class SequencerModule {
 
     ref.barEl.className = `h-full ${st.active ? 'bg-amber-400' : 'bg-transparent'}`;
     ref.barEl.style.width = `${Math.round(st.velocity * 100)}%`;
+
+    this.updateOledStep(i);
   }
 
   renderStepGrid() {
@@ -115,18 +164,25 @@ export class SequencerModule {
     for (let i = 0; i < MAX_STEPS; i++) {
       this.updateStepPadUI(i);
     }
+    this.updateOledCounter(this.app.state.currentStep);
   }
 
   updatePlayhead(stepIdx) {
     const prev = this.app.state.currentStep;
     if (prev === stepIdx) return;
+
+    this.app.state.currentStep = stepIdx;
+
     if (prev >= 0 && this.stepPadRefs[prev]) {
       this.stepPadRefs[prev].pad.classList.remove('playing');
+      this.updateOledStep(prev);
     }
-    this.app.state.currentStep = stepIdx;
     if (stepIdx >= 0 && this.stepPadRefs[stepIdx]) {
       this.stepPadRefs[stepIdx].pad.classList.add('playing');
+      this.updateOledStep(stepIdx);
     }
+
+    this.updateOledCounter(stepIdx);
   }
 
   syncPlockInspector() {
@@ -208,14 +264,14 @@ export class SequencerModule {
 
     modeTrig.addEventListener('click', () => {
       this.app.state.seqMode = 'trig';
-      modeTrig.className = 'px-2.5 py-1 rounded-md font-mono-tech text-[10px] font-bold bg-amber-500 text-zinc-950 transition cursor-pointer';
-      modePlock.className = 'px-2.5 py-1 rounded-md font-mono-tech text-[10px] font-bold text-zinc-400 hover:text-white transition cursor-pointer';
+      modeTrig.className = 'px-2.5 py-1 rounded-md font-mono-tech text-[10px] font-bold bg-oled-gold text-oled-on-gold transition cursor-pointer';
+      modePlock.className = 'px-2.5 py-1 rounded-md font-mono-tech text-[10px] font-bold text-oled-on-surface/70 hover:text-white transition cursor-pointer';
     });
 
     modePlock.addEventListener('click', () => {
       this.app.state.seqMode = 'plock';
-      modePlock.className = 'px-2.5 py-1 rounded-md font-mono-tech text-[10px] font-bold bg-cyan-400 text-zinc-950 transition cursor-pointer';
-      modeTrig.className = 'px-2.5 py-1 rounded-md font-mono-tech text-[10px] font-bold text-zinc-400 hover:text-white transition cursor-pointer';
+      modePlock.className = 'px-2.5 py-1 rounded-md font-mono-tech text-[10px] font-bold bg-oled-blue text-oled-surface transition cursor-pointer';
+      modeTrig.className = 'px-2.5 py-1 rounded-md font-mono-tech text-[10px] font-bold text-oled-on-surface/70 hover:text-white transition cursor-pointer';
     });
 
     document.getElementById('btn-fill').addEventListener('pointerdown', (e) => {
