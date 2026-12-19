@@ -1319,6 +1319,7 @@
         this.uiBound = false; this.canvasW = 0; this.canvasH = 0;
         this.PAD_LEFT = 42; this.PAD_RIGHT = 16; this.PAD_TOP = 18; this.PAD_BOTTOM = 26;
         this.smoothedFFT = null; this.draggingBand = null; this.hoveredBand = null;
+        this._curveBuf = { numPts: 0, freqs: null, xs: null, staticTotalDb: null, dynamicTotalDb: null, selStaticDb: null, selDynamicDb: null };
         this.loadConfig(initialConfig, false);
       }
 
@@ -1349,7 +1350,7 @@
         this.bands.forEach((b) => { if (b.source !== 'none' && this.scBuses[b.source]) this.scBuses[b.source].connect(b.sidechainInput); });
       }
 
-      notifyChange() { if (this.onChange) this.onChange(this.serialize()); }
+      notifyChange() { if (this.onChange) this.onChange(this.serialize()); if (!state.isPlaying && state.activeTab === 'sound') this.renderFrame(); }
       serialize() { return { bypass: this.masterBypass, bands: this.bands.map((b) => b.toJSON()) }; }
 
       loadConfig(config, notify = false) {
@@ -1410,6 +1411,7 @@
         if (rect.width === 0 || rect.height === 0) return;
         const dpr = window.devicePixelRatio || 1;
         this.canvasW = rect.width; this.canvasH = rect.height;
+        this._curveBuf.numPts = 0;
         this.canvas.width = Math.floor(this.canvasW * dpr); this.canvas.height = Math.floor(this.canvasH * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
@@ -1508,30 +1510,42 @@
         const zeroY = this.dbToY(0);
         this.bands.forEach((b) => b.updateLiveMetrics());
 
-        const step = 2;
+        const step = 4;
         const numPts = Math.ceil(plotW / step) + 1;
-        const freqs = new Float32Array(numPts);
-        const xs = new Float32Array(numPts);
-        const staticTotalDb = new Float32Array(numPts);
-        const dynamicTotalDb = new Float32Array(numPts);
-        for (let i = 0; i < numPts; i++) {
-          const x = Math.min(this.PAD_LEFT + plotW, this.PAD_LEFT + i * step);
-          xs[i] = x; freqs[i] = this.xToFreq(x);
+        if (this._curveBuf.numPts !== numPts) {
+          this._curveBuf.numPts = numPts;
+          this._curveBuf.freqs = new Float32Array(numPts);
+          this._curveBuf.xs = new Float32Array(numPts);
+          this._curveBuf.staticTotalDb = new Float32Array(numPts);
+          this._curveBuf.dynamicTotalDb = new Float32Array(numPts);
+          this._curveBuf.selStaticDb = new Float32Array(numPts);
+          this._curveBuf.selDynamicDb = new Float32Array(numPts);
+          for (let i = 0; i < numPts; i++) {
+            const x = Math.min(this.PAD_LEFT + plotW, this.PAD_LEFT + i * step);
+            this._curveBuf.xs[i] = x;
+            this._curveBuf.freqs[i] = this.xToFreq(x);
+          }
         }
+        const { freqs, xs, staticTotalDb, dynamicTotalDb, selStaticDb, selDynamicDb } = this._curveBuf;
+        staticTotalDb.fill(0);
+        dynamicTotalDb.fill(0);
 
         const selectedBand = this.getSelectedBand();
-        let selectedStaticDb = null, selectedDynamicDb = null;
+        let hasSelectedCurve = false;
         this.bands.forEach((band) => {
           if (band.bypass) return;
           const isSel = selectedBand && band.id === selectedBand.id;
-          if (isSel) { selectedStaticDb = new Float32Array(numPts); selectedDynamicDb = new Float32Array(numPts); }
+          if (isSel) hasSelectedCurve = true;
+          const staticSameAsDyn = Math.abs(band.currentGain - band.defaultGain) < 0.01;
           for (let i = 0; i < numPts; i++) {
             const sDb = computeBiquadMagnitudeDb(band.type, band.frequency, band.Q, band.defaultGain, freqs[i], sampleRate);
-            const dDb = computeBiquadMagnitudeDb(band.type, band.frequency, band.Q, band.currentGain, freqs[i], sampleRate);
+            const dDb = staticSameAsDyn ? sDb : computeBiquadMagnitudeDb(band.type, band.frequency, band.Q, band.currentGain, freqs[i], sampleRate);
             staticTotalDb[i] += sDb; dynamicTotalDb[i] += dDb;
-            if (isSel) { selectedStaticDb[i] = sDb; selectedDynamicDb[i] = dDb; }
+            if (isSel) { selStaticDb[i] = sDb; selDynamicDb[i] = dDb; }
           }
         });
+        const selectedStaticDb = hasSelectedCurve ? selStaticDb : null;
+        const selectedDynamicDb = hasSelectedCurve ? selDynamicDb : null;
 
         ctx.save();
         ctx.beginPath(); ctx.rect(this.PAD_LEFT, this.PAD_TOP, plotW, plotH); ctx.clip();
@@ -1578,10 +1592,7 @@
       }
 
       renderFrame() {
-        if (!this.uiBound || !this.canvasWrap) return;
-        const rect = this.canvasWrap.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return;
-        if (Math.round(rect.width) !== Math.round(this.canvasW) || Math.round(rect.height) !== Math.round(this.canvasH)) this.resizeCanvas();
+        if (!this.uiBound || !this.canvasWrap || this.canvasW === 0 || this.canvasH === 0) return;
         this.drawGrid(); this.drawSpectrumAnalyzer(); this.drawEQCurvesAndNodes();
       }
 
@@ -1615,7 +1626,7 @@
             isSel ? 'bg-oled-surface text-oled-on-surface border-oled-gold' : 'bg-oled-surface-elevated text-slate-300 border-oled-outline hover:text-oled-on-surface'
           } ${b.bypass ? 'opacity-45 line-through' : ''}`;
           btn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background-color:${b.color}"></span><span>B${b.number}</span><span class="text-[10px] opacity-80">${this.formatFreq(b.frequency)}</span>`;
-          btn.addEventListener('click', () => { this.selectedBandId = b.id; this.renderBandPills(); this.syncEditorToSelectedBand(); });
+          btn.addEventListener('click', () => { this.selectedBandId = b.id; this.renderBandPills(); this.syncEditorToSelectedBand(); if (!state.isPlaying && state.activeTab === 'sound') this.renderFrame(); });
           this.elBandPills.appendChild(btn);
         });
       }
@@ -1738,7 +1749,7 @@
     }
 
     const state = {
-      isPlaying: false, audioInitialized: false, bpm: 142, rootKey: 'F', octave: 1, currentStep: -1, scopeMode: 'dual',
+      isPlaying: false, audioInitialized: false, activeTab: 'sequencer', bpm: 142, rootKey: 'F', octave: 1, currentStep: -1, lastStepRendered: -1, scopeMode: 'dual',
       activeSeqId: 'factory_seq_fullon_f#1', activeVoiceId: 'factory_voice_fullon_deep2',
       userSequences: [], userVoices: [], saveDialogTarget: null,
       wavOptions: { bars: 4, stem: 'bass', includeTail: false },
@@ -1764,20 +1775,30 @@
     }
 
     async function initAudioEngine() {
-      if (state.audioInitialized) return;
+      if (state.audioInitialized) {
+        if (Tone.getContext().state !== 'running') await Tone.getContext().resume();
+        return;
+      }
+      // Bluetooth A2DP-safe AudioContext: larger hardware buffer ('playback') + wider lookAhead prevents underruns/crackling
+      const btSafeContext = new Tone.Context({ latencyHint: 'playback', lookAhead: 0.16, updateInterval: 0.05 });
+      Tone.setContext(btSafeContext);
       await Tone.start();
       audio.masterLimiter = new Tone.Limiter(-1.0).toDestination();
       const isFat = state.synth.waveform === 'fatsawtooth';
-      audio.stdOsc = new Tone.Oscillator({ type: isFat ? 'sawtooth' : state.synth.waveform, frequency: 43.65, phase: state.synth.startPhase }).start();
-      audio.fatOsc = new Tone.FatOscillator({ type: 'sawtooth', frequency: 43.65, count: 3, spread: state.synth.fatSpread, phase: state.synth.startPhase }).start();
+      audio.stdOsc = new Tone.Oscillator({ type: isFat ? 'sawtooth' : state.synth.waveform, frequency: 43.65, phase: state.synth.startPhase });
+      audio.fatOsc = new Tone.FatOscillator({ type: 'sawtooth', frequency: 43.65, count: 3, spread: state.synth.fatSpread, phase: state.synth.startPhase });
+      if (isFat) audio.fatOsc.start(); else audio.stdOsc.start();
       audio.stdOscGain = new Tone.Gain(isFat ? 0 : 1); audio.fatOscGain = new Tone.Gain(isFat ? 1 : 0);
-      audio.subOsc = new Tone.Oscillator({ type: 'sine', frequency: 21.825, phase: state.synth.startPhase }).start();
+      audio.subOsc = new Tone.Oscillator({ type: 'sine', frequency: 21.825, phase: state.synth.startPhase });
+      if (state.synth.subMix > 0) audio.subOsc.start();
       audio.subGain = new Tone.Gain((state.synth.subMix / 100) * 0.6);
+      audio.lastAppliedPhase = state.synth.startPhase;
       audio.filter = new Tone.Filter({ type: 'lowpass', frequency: state.synth.cutoff, rolloff: -24, Q: state.synth.resonance });
       audio.filterEnv = new Tone.FrequencyEnvelope({ attack: 0.002, decay: Math.max(0.005, state.synth.fltDecay / 1000), sustain: 0.0, release: 0.025, baseFrequency: state.synth.cutoff, octaves: hzToOctaves(state.synth.cutoff, state.synth.envAmt), exponent: 2.6 });
       audio.filterEnv.connect(audio.filter.frequency);
       audio.ampEnv = new Tone.AmplitudeEnvelope({ attack: Math.max(0.001, state.synth.ampAttack / 1000), decay: Math.max(0.01, state.synth.ampDecay / 1000), sustain: state.synth.ampSustain, release: Math.max(0.005, state.synth.ampRelease / 1000) });
-      audio.distortion = new Tone.Distortion({ distortion: (state.synth.drive / 100) * 0.45, oversample: '2x' });
+      // Use oversample: 'none' in real-time to cut WaveShaper FIR CPU overhead (offline WAV export retains '2x')
+      audio.distortion = new Tone.Distortion({ distortion: (state.synth.drive / 100) * 0.45, oversample: 'none' });
       audio.hpf = new Tone.Filter({ type: 'highpass', frequency: state.synth.hpf, rolloff: -12 });
       audio.midEQ = new Tone.Filter({ type: 'peaking', frequency: 300, Q: 1.6, gain: state.synth.midCut });
       audio.sidechainEQ.initAudio();
@@ -1807,7 +1828,7 @@
       audio.kickBus.connect(audio.sidechainEQ.scBuses.kick); audio.kickBus.connect(audio.kickMuteGain);
       audio.kickMuteGain.connect(audio.kickVol); audio.kickVol.connect(audio.kickAnalyser); audio.kickVol.connect(audio.masterLimiter);
 
-      Tone.Transport.bpm.value = state.bpm;
+      Tone.getTransport().bpm.value = state.bpm;
       audio.sequence = new Tone.Sequence((time, stepIdx) => { try { handleStepTrigger(time, stepIdx); } catch (e) { console.error(e); } }, [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], '16n').start(0);
       state.audioInitialized = true; syncAudioEngineToState();
     }
@@ -1830,7 +1851,7 @@
     }
 
     function handleStepTrigger(time, stepIdx) {
-      Tone.Draw.schedule(() => { state.currentStep = stepIdx; updatePlayheadUI(stepIdx); }, time);
+      Tone.getDraw().schedule(() => { state.currentStep = stepIdx; updatePlayheadUI(stepIdx); }, time);
       if (stepIdx % 4 === 0) {
         if (audio.kickSynth) {
           audio.kickSynth.triggerAttackRelease(Math.max(40, Math.min(58, midiToFreq(getMidiNote(state.rootKey, 1, 0)))), '16n', time, 0.95);
@@ -1841,10 +1862,16 @@
       const stepData = state.steps[stepIdx];
       if (stepData && stepData.active) {
         const freq = midiToFreq(getMidiNote(state.rootKey, state.octave, stepData.semitone));
-        audio.stdOsc.frequency.setValueAtTime(freq, time);
-        audio.fatOsc.frequency.setValueAtTime(freq, time);
-        audio.subOsc.frequency.setValueAtTime(freq * 0.5, time);
-        if (state.synth.phaseRetrig) { audio.stdOsc.phase = state.synth.startPhase; audio.fatOsc.phase = state.synth.startPhase; audio.subOsc.phase = state.synth.startPhase; }
+        const isFat = state.synth.waveform === 'fatsawtooth';
+        if (isFat) audio.fatOsc.frequency.setValueAtTime(freq, time);
+        else audio.stdOsc.frequency.setValueAtTime(freq, time);
+        if (state.synth.subMix > 0) audio.subOsc.frequency.setValueAtTime(freq * 0.5, time);
+        if (state.synth.phaseRetrig && audio.lastAppliedPhase !== state.synth.startPhase) {
+          audio.stdOsc.phase = state.synth.startPhase;
+          audio.fatOsc.phase = state.synth.startPhase;
+          audio.subOsc.phase = state.synth.startPhase;
+          audio.lastAppliedPhase = state.synth.startPhase;
+        }
         const boostMult = stepData.accent ? (1 + (state.synth.accentBoost / 100) * 0.65) : 1.0;
         audio.filterEnv.baseFrequency = state.synth.cutoff;
         audio.filterEnv.octaves = hzToOctaves(state.synth.cutoff, state.synth.envAmt * boostMult);
@@ -1857,10 +1884,28 @@
     function syncAudioEngineToState() {
       if (!state.audioInitialized) return;
       const s = state.synth;
-      Tone.Transport.bpm.value = state.bpm;
+      Tone.getTransport().bpm.value = state.bpm;
       const isFat = s.waveform === 'fatsawtooth';
       if (!isFat) audio.stdOsc.type = s.waveform;
       audio.fatOsc.spread = s.fatSpread;
+      if (isFat) {
+        if (audio.fatOsc.state !== 'started') audio.fatOsc.start();
+        if (audio.stdOsc.state === 'started') audio.stdOsc.stop();
+      } else {
+        if (audio.stdOsc.state !== 'started') audio.stdOsc.start();
+        if (audio.fatOsc.state === 'started') audio.fatOsc.stop();
+      }
+      if (s.subMix > 0) {
+        if (audio.subOsc.state !== 'started') audio.subOsc.start();
+      } else if (audio.subOsc.state === 'started') {
+        audio.subOsc.stop();
+      }
+      if (audio.lastAppliedPhase !== s.startPhase) {
+        audio.stdOsc.phase = s.startPhase;
+        audio.fatOsc.phase = s.startPhase;
+        audio.subOsc.phase = s.startPhase;
+        audio.lastAppliedPhase = s.startPhase;
+      }
       audio.stdOscGain.gain.value = isFat ? 0 : 1; audio.fatOscGain.gain.value = isFat ? 1 : 0;
       audio.subGain.gain.value = (s.subMix / 100) * 0.6;
       audio.filter.frequency.value = s.cutoff; audio.filter.Q.value = s.resonance;
@@ -1878,6 +1923,39 @@
       audio.kickSynth.pitchDecay = Math.max(0.01, state.kickDecay / 1000);
     }
 
+    const domCache = {
+      hudStep: null,
+      valPhaseCorr: null,
+      scopeCanvas: null,
+      scopeCtx: null,
+      scopeW: 0,
+      scopeH: 0,
+      oledProg: new Array(16),
+      stepLed: new Array(16),
+      stepCol: new Array(16)
+    };
+
+    function cacheStaticDomRefs() {
+      domCache.hudStep = document.getElementById('hud-step');
+      domCache.valPhaseCorr = document.getElementById('val-phase-corr');
+      domCache.scopeCanvas = document.getElementById('canvas-scope');
+      domCache.scopeCtx = domCache.scopeCanvas ? domCache.scopeCanvas.getContext('2d') : null;
+      resizeScopeCanvas();
+    }
+
+    function resizeScopeCanvas() {
+      const canvas = domCache.scopeCanvas;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      domCache.scopeW = rect.width;
+      domCache.scopeH = rect.height;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      if (domCache.scopeCtx) domCache.scopeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
     function renderOledProgressBar() {
       const bar = document.getElementById('oled-progress-grid');
       if (!bar) return;
@@ -1885,8 +1963,9 @@
       for (let i = 0; i < 16; i++) {
         const seg = document.createElement('span');
         seg.id = `oled-prog-${i}`;
-        seg.className = 'h-2 rounded-sm bg-oled-outline transition-colors';
+        seg.className = 'h-2 rounded-sm bg-oled-outline';
         bar.appendChild(seg);
+        domCache.oledProg[i] = seg;
       }
     }
 
@@ -1936,7 +2015,7 @@
           accBtn.className = `w-full py-1 rounded font-mono text-[10px] font-bold transition-all cursor-pointer ${
             step.accent ? 'bg-oled-gold text-oled-on-gold led-amber' : 'bg-oled-surface-elevated text-slate-300 border border-oled-outline hover:text-oled-on-surface'
           }`;
-          accBtn.textContent = step.accent ? 'ACCENT ★' : 'ACCENT';
+          accBtn.textContent = step.accent ? 'ACCENT' : 'ACCENT';
           accBtn.addEventListener('click', () => { step.accent = !step.accent; if (step.accent && !step.active) step.active = true; renderSequencerGrid(); });
           col.appendChild(accBtn);
 
@@ -1965,27 +2044,38 @@
         beatCard.appendChild(stepsRow);
         grid.appendChild(beatCard);
       }
+      for (let i = 0; i < 16; i++) {
+        domCache.stepLed[i] = document.getElementById(`step-led-${i}`);
+        domCache.stepCol[i] = document.getElementById(`step-col-${i}`);
+      }
+      state.lastStepRendered = -1;
       if (state.currentStep >= 0) updatePlayheadUI(state.currentStep);
     }
 
     function updatePlayheadUI(activeIdx) {
-      document.getElementById('hud-step').textContent = activeIdx >= 0 ? String(activeIdx + 1).padStart(2, '0') : '--';
-      for (let i = 0; i < 16; i++) {
-        const led = document.getElementById(`step-led-${i}`);
-        const col = document.getElementById(`step-col-${i}`);
-        const prog = document.getElementById(`oled-prog-${i}`);
-        if (prog) {
-          prog.className = i === activeIdx ? 'h-2 rounded-sm bg-oled-green led-emerald' : (activeIdx >= 0 && i < activeIdx ? 'h-2 rounded-sm bg-oled-blue' : 'h-2 rounded-sm bg-oled-outline');
+      if (domCache.hudStep) domCache.hudStep.textContent = activeIdx >= 0 ? String(activeIdx + 1).padStart(2, '0') : '--';
+      const prevIdx = state.lastStepRendered;
+      state.lastStepRendered = activeIdx;
+
+      if (activeIdx < 0 || prevIdx < 0 || activeIdx < prevIdx) {
+        for (let i = 0; i < 16; i++) {
+          const prog = domCache.oledProg[i];
+          if (prog) prog.className = i === activeIdx ? 'h-2 rounded-sm bg-oled-green led-emerald' : (activeIdx >= 0 && i < activeIdx ? 'h-2 rounded-sm bg-oled-blue' : 'h-2 rounded-sm bg-oled-outline');
         }
-        if (led && col) {
-          if (i === activeIdx) {
-            led.className = 'w-2.5 h-2.5 rounded-full bg-oled-green led-emerald scale-110 transition-all';
-            col.classList.add('border-oled-green'); col.classList.remove('border-oled-outline');
-          } else {
-            led.className = 'w-2 h-2 rounded-full bg-oled-outline transition-all';
-            col.classList.remove('border-oled-green'); col.classList.add('border-oled-outline');
-          }
-        }
+      } else {
+        if (domCache.oledProg[prevIdx]) domCache.oledProg[prevIdx].className = 'h-2 rounded-sm bg-oled-blue';
+        if (domCache.oledProg[activeIdx]) domCache.oledProg[activeIdx].className = 'h-2 rounded-sm bg-oled-green led-emerald';
+      }
+
+      if (prevIdx >= 0 && prevIdx !== activeIdx) {
+        const prevLed = domCache.stepLed[prevIdx], prevCol = domCache.stepCol[prevIdx];
+        if (prevLed) prevLed.className = 'w-2 h-2 rounded-full bg-oled-outline';
+        if (prevCol) { prevCol.classList.remove('border-oled-green'); prevCol.classList.add('border-oled-outline'); }
+      }
+      if (activeIdx >= 0) {
+        const curLed = domCache.stepLed[activeIdx], curCol = domCache.stepCol[activeIdx];
+        if (curLed) curLed.className = 'w-2.5 h-2.5 rounded-full bg-oled-green led-emerald scale-110';
+        if (curCol) { curCol.classList.add('border-oled-green'); curCol.classList.remove('border-oled-outline'); }
       }
     }
 
@@ -2123,17 +2213,23 @@
       ctx.strokeStyle = s.scEnabled ? '#FF8C56' : '#64748b'; ctx.lineWidth = 2; ctx.stroke();
     }
 
-    function renderOscilloscopeLoop() {
-      const canvas = document.getElementById('canvas-scope');
-      if (canvas) {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          const dpr = window.devicePixelRatio || 1;
-          if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
-            canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
-          }
-          const ctx = canvas.getContext('2d'); ctx.save(); ctx.scale(dpr, dpr);
-          const w = rect.width, h = rect.height; ctx.clearRect(0, 0, w, h);
+    let lastVisualFrameMs = 0;
+    const VISUAL_FRAME_INTERVAL_MS = 33; // ~30fps: halves main-thread canvas & FFT load for Bluetooth audio stability
+
+    function drawIdleScope() {
+      const ctx = domCache.scopeCtx, w = domCache.scopeW, h = domCache.scopeH;
+      if (!ctx || w === 0 || h === 0) return;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = '#283242'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    function renderOscilloscopeLoop(now) {
+      if (state.isPlaying && !document.hidden && (now - lastVisualFrameMs) >= VISUAL_FRAME_INTERVAL_MS) {
+        lastVisualFrameMs = now;
+        const ctx = domCache.scopeCtx, w = domCache.scopeW, h = domCache.scopeH;
+        if (ctx && w > 0 && h > 0) {
+          ctx.clearRect(0, 0, w, h);
           ctx.strokeStyle = '#283242'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
           ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke(); ctx.setLineDash([]);
 
@@ -2141,31 +2237,33 @@
             const bassBuf = audio.bassAnalyser.getValue(), kickBuf = audio.kickAnalyser.getValue();
             const len = Math.min(bassBuf.length, kickBuf.length);
             let sumBK = 0, sumB2 = 0, sumK2 = 0;
-            for (let i = 0; i < len; i++) { sumBK += bassBuf[i] * kickBuf[i]; sumB2 += bassBuf[i] ** 2; sumK2 += kickBuf[i] ** 2; }
+            for (let i = 0; i < len; i++) {
+              const b = bassBuf[i], k = kickBuf[i];
+              sumBK += b * k; sumB2 += b * b; sumK2 += k * k;
+            }
             const denom = Math.sqrt(sumB2 * sumK2);
-            const corrEl = document.getElementById('val-phase-corr');
-            if (denom > 0.0005) {
+            const corrEl = domCache.valPhaseCorr;
+            if (corrEl && denom > 0.0005) {
               const corr = Math.max(-1, Math.min(1, sumBK / denom));
               corrEl.textContent = `${corr >= 0 ? '+' : ''}${corr.toFixed(2)}`;
               corrEl.className = corr >= 0.2 ? 'text-xs font-mono font-bold text-oled-green' : corr >= -0.2 ? 'text-xs font-mono font-bold text-oled-gold' : 'text-xs font-mono font-bold text-oled-amber';
             }
             if (state.scopeMode === 'dual') {
               ctx.beginPath();
-              for (let i = 0; i < len; i++) { const x = (i / (len - 1)) * w, y = h * 0.5 - kickBuf[i] * (h * 0.42); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+              for (let i = 0; i < len; i += 2) { const x = (i / (len - 1)) * w, y = h * 0.5 - kickBuf[i] * (h * 0.42); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
               ctx.strokeStyle = 'rgba(255, 140, 86, 0.85)'; ctx.lineWidth = 1.5; ctx.stroke();
               ctx.beginPath();
-              for (let i = 0; i < len; i++) { const x = (i / (len - 1)) * w, y = h * 0.5 - bassBuf[i] * (h * 0.42); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+              for (let i = 0; i < len; i += 2) { const x = (i / (len - 1)) * w, y = h * 0.5 - bassBuf[i] * (h * 0.42); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
               ctx.strokeStyle = '#7DD3FC'; ctx.lineWidth = 1.6; ctx.stroke();
             } else {
               ctx.beginPath();
-              for (let i = 0; i < len; i++) { const x = (i / (len - 1)) * w, y = h * 0.5 - ((bassBuf[i] + kickBuf[i]) * 0.5) * (h * 0.45); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+              for (let i = 0; i < len; i += 2) { const x = (i / (len - 1)) * w, y = h * 0.5 - ((bassBuf[i] + kickBuf[i]) * 0.5) * (h * 0.45); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
               ctx.strokeStyle = '#62DF7D'; ctx.lineWidth = 1.8; ctx.stroke();
             }
           }
-          ctx.restore();
         }
+        if (state.activeTab === 'sound') sidechainEQ.renderFrame();
       }
-      sidechainEQ.renderFrame();
       requestAnimationFrame(renderOscilloscopeLoop);
     }
 
@@ -2416,11 +2514,13 @@
       const iconPlay = document.getElementById('icon-play'), iconStop = document.getElementById('icon-stop');
       const label = document.getElementById('label-play'), seqLed = document.getElementById('seq-led');
       if (!state.isPlaying) {
-        audio.lastScScheduleEnd = 0; Tone.Transport.start('+0.03'); state.isPlaying = true;
+        audio.lastScScheduleEnd = 0; Tone.getTransport().start('+0.1'); state.isPlaying = true;
         iconPlay.classList.add('hidden'); iconStop.classList.remove('hidden'); label.textContent = 'STOP';
         seqLed.className = 'w-2.5 h-2.5 rounded-full bg-oled-blue led-cyan shrink-0';
       } else {
-        Tone.Transport.stop(); state.isPlaying = false; state.currentStep = -1; updatePlayheadUI(-1);
+        Tone.getTransport().stop(); state.isPlaying = false; state.currentStep = -1; updatePlayheadUI(-1);
+        drawIdleScope();
+        if (state.activeTab === 'sound') sidechainEQ.renderFrame();
         iconPlay.classList.remove('hidden'); iconStop.classList.add('hidden'); label.textContent = 'PLAY';
         seqLed.className = 'w-2.5 h-2.5 rounded-full bg-oled-outline shrink-0';
       }
@@ -2461,11 +2561,13 @@
       const tabSeq = document.getElementById('tab-sequencer'), tabSound = document.getElementById('tab-sound');
       const viewSeq = document.getElementById('view-sequencer'), viewSound = document.getElementById('view-sound');
       tabSeq.addEventListener('click', () => {
+        state.activeTab = 'sequencer';
         tabSeq.className = 'tactile-key-active px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border-t-2 border-oled-blue cursor-pointer';
         tabSound.className = 'tactile-key-dark px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border border-oled-outline cursor-pointer';
         viewSeq.classList.remove('hidden'); viewSound.classList.add('hidden');
       });
       tabSound.addEventListener('click', () => {
+        state.activeTab = 'sound';
         tabSound.className = 'tactile-key-active px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border-t-2 border-oled-blue cursor-pointer';
         tabSeq.className = 'tactile-key-dark px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border border-oled-outline cursor-pointer';
         viewSound.classList.remove('hidden'); viewSeq.classList.add('hidden');
@@ -2606,11 +2708,13 @@
         if (e.code === 'Space') { e.preventDefault(); togglePlayback(); }
         else if (e.key.toLowerCase() === 'k') kickToggleBtn.click();
       });
-      window.addEventListener('resize', () => { drawVcaEnvelopeCanvas(); drawSidechainCanvas(); sidechainEQ.resizeCanvas(); });
+      window.addEventListener('resize', () => { resizeScopeCanvas(); if (!state.isPlaying) drawIdleScope(); drawVcaEnvelopeCanvas(); drawSidechainCanvas(); sidechainEQ.resizeCanvas(); if (state.activeTab === 'sound') sidechainEQ.renderFrame(); });
     }
 
     window.onload = function () {
       loadLibrariesFromStorage();
+      cacheStaticDomRefs();
+      drawIdleScope();
       renderOledProgressBar();
       renderSequenceSelector();
       renderVoiceSelector();
