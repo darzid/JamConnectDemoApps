@@ -10,6 +10,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/15.1.22/Tone.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/systemjs@0.19.47/dist/system.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -193,6 +197,7 @@
           <span id="seq-led" class="w-2.5 h-2.5 rounded-full bg-oled-outline shrink-0"></span>
           <span class="font-label text-xs uppercase tracking-wider text-oled-on-surface">SEQ STATUS</span>
           <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-oled-surface-elevated border border-oled-outline text-oled-blue">JAMBASS</span>
+          <span id="jam-badge" class="hidden font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-oled-surface-elevated border border-oled-green text-oled-green">LIVE JAM</span>
           <span class="text-[11px] font-mono text-slate-400 hidden sm:inline">PSY-BASS MK3 · PHASE-LOCKED ENGINE</span>
         </div>
 
@@ -331,12 +336,15 @@
 
       <!-- TAB NAVIGATION BAR -->
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div class="grid grid-cols-2 gap-1.5">
+        <div class="grid grid-cols-3 gap-1.5">
           <button id="tab-sequencer" class="tactile-key-active px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border-t-2 border-oled-blue cursor-pointer">
             01 · STEP SEQUENCER
           </button>
           <button id="tab-sound" class="tactile-key-dark px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border border-oled-outline cursor-pointer">
             02 · SOUND DESIGN & PHASE
+          </button>
+          <button id="tab-jam" class="tactile-key-dark px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border border-oled-outline cursor-pointer">
+            03 · JAM
           </button>
         </div>
 
@@ -816,6 +824,39 @@
             </div>
           </div>
 
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: JAMCONNECT VIEW                                              -->
+      <!-- =================================================================== -->
+      <section id="view-jam" class="hidden flex-1 flex flex-col gap-3.5">
+        <div class="rounded brushed-gunmetal-recess border border-metal-gunmetal-border p-3.5 flex flex-col gap-3.5">
+          <div class="rounded-sm bg-oled-surface border border-oled-outline px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-oled-green text-oled-on-green font-mono text-[11px] font-bold">JAM</span>
+              <h2 class="text-xs font-mono font-bold uppercase tracking-wider text-oled-on-surface">JamConnect Peer-to-Peer Sync</h2>
+            </div>
+            <span id="jam-status-label" class="text-[10px] font-mono text-slate-400">STANDALONE</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="invite-btn" class="tactile-key-dark flex items-center gap-2 px-4 py-2.5 rounded font-mono text-xs font-bold text-oled-green border border-oled-outline hover:border-oled-green disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              <span class="material-symbols-outlined text-base">podcasts</span>
+              <span>INVITE</span>
+            </button>
+            <button id="join-btn" class="tactile-key-dark flex items-center gap-2 px-4 py-2.5 rounded font-mono text-xs font-bold text-oled-blue border border-oled-outline hover:border-oled-blue disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              <span class="material-symbols-outlined text-base">qr_code_scanner</span>
+              <span>JOIN</span>
+            </button>
+            <button id="resync-btn" style="display: none;" class="tactile-key-dark flex items-center gap-2 px-4 py-2.5 rounded font-mono text-xs font-bold text-oled-gold border border-oled-outline hover:border-oled-gold cursor-pointer">
+              <span class="material-symbols-outlined text-base">sync</span>
+              <span>RESYNC</span>
+            </button>
+          </div>
+
+          <!-- WebRTC Signaling Session & QR / Link Container -->
+          <div id="jamconnect" class="w-full rounded bg-oled-surface border border-oled-outline p-3 oled-bezel min-h-[120px] text-oled-on-surface"></div>
         </div>
       </section>
     </div>
@@ -1774,14 +1815,23 @@
       return Math.max(0.01, Math.min(8, Math.log2((safeBase + Math.max(0, envHz)) / safeBase)));
     }
 
+    let btContextConfigured = false;
+    function ensureBluetoothSafeContext() {
+      if (btContextConfigured) return;
+      // Tune Tone's default context in-place (instead of Tone.setContext) so jamconnect.ts's
+      // Tone.Transport and JamBASS's Tone.getTransport() stay on the exact same AudioContext.
+      const ctx = Tone.getContext();
+      ctx.lookAhead = 0.16;
+      ctx.updateInterval = 0.05;
+      btContextConfigured = true;
+    }
+
     async function initAudioEngine() {
+      ensureBluetoothSafeContext();
       if (state.audioInitialized) {
         if (Tone.getContext().state !== 'running') await Tone.getContext().resume();
         return;
       }
-      // Bluetooth A2DP-safe AudioContext: larger hardware buffer ('playback') + wider lookAhead prevents underruns/crackling
-      const btSafeContext = new Tone.Context({ latencyHint: 'playback', lookAhead: 0.16, updateInterval: 0.05 });
-      Tone.setContext(btSafeContext);
       await Tone.start();
       audio.masterLimiter = new Tone.Limiter(-1.0).toDestination();
       const isFat = state.synth.waveform === 'fatsawtooth';
@@ -1829,7 +1879,15 @@
       audio.kickMuteGain.connect(audio.kickVol); audio.kickVol.connect(audio.kickAnalyser); audio.kickVol.connect(audio.masterLimiter);
 
       Tone.getTransport().bpm.value = state.bpm;
-      audio.sequence = new Tone.Sequence((time, stepIdx) => { try { handleStepTrigger(time, stepIdx); } catch (e) { console.error(e); } }, [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], '16n').start(0);
+      // Locked to Transport ticks for multi-peer JamConnect beat alignment
+      audio.sequenceId = Tone.getTransport().scheduleRepeat((time) => {
+        try {
+          const sixteenthTicks = Tone.Time('16n').toTicks();
+          const tickStep = Math.floor(Math.max(0, Tone.getTransport().ticks) / sixteenthTicks) % 16;
+          const stepIdx = Number.isFinite(tickStep) ? tickStep : 0;
+          handleStepTrigger(time, stepIdx);
+        } catch (e) { console.error(e); }
+      }, '16n');
       state.audioInitialized = true; syncAudioEngineToState();
     }
 
@@ -2015,7 +2073,7 @@
           accBtn.className = `w-full py-1 rounded font-mono text-[10px] font-bold transition-all cursor-pointer ${
             step.accent ? 'bg-oled-gold text-oled-on-gold led-amber' : 'bg-oled-surface-elevated text-slate-300 border border-oled-outline hover:text-oled-on-surface'
           }`;
-          accBtn.textContent = step.accent ? 'ACCENT' : 'ACCENT';
+          accBtn.textContent = step.accent ? 'ACCENT ★' : 'ACCENT';
           accBtn.addEventListener('click', () => { step.accent = !step.accent; if (step.accent && !step.active) step.active = true; renderSequencerGrid(); });
           col.appendChild(accBtn);
 
@@ -2509,20 +2567,199 @@
       finally { renderBtn.disabled = false; progressWrap.classList.add('hidden'); progressBar.style.width = '0%'; }
     }
 
-    async function togglePlayback() {
-      await initAudioEngine();
+    let jcClient = null;
+    let jcPrevState = null;
+
+    function applyTransportUIState(isPlaying) {
       const iconPlay = document.getElementById('icon-play'), iconStop = document.getElementById('icon-stop');
       const label = document.getElementById('label-play'), seqLed = document.getElementById('seq-led');
-      if (!state.isPlaying) {
-        audio.lastScScheduleEnd = 0; Tone.getTransport().start('+0.1'); state.isPlaying = true;
+      state.isPlaying = Boolean(isPlaying);
+      if (state.isPlaying) {
+        audio.lastScScheduleEnd = 0;
         iconPlay.classList.add('hidden'); iconStop.classList.remove('hidden'); label.textContent = 'STOP';
         seqLed.className = 'w-2.5 h-2.5 rounded-full bg-oled-blue led-cyan shrink-0';
       } else {
-        Tone.getTransport().stop(); state.isPlaying = false; state.currentStep = -1; updatePlayheadUI(-1);
+        state.currentStep = -1; updatePlayheadUI(-1);
         drawIdleScope();
         if (state.activeTab === 'sound') sidechainEQ.renderFrame();
         iconPlay.classList.remove('hidden'); iconStop.classList.add('hidden'); label.textContent = 'PLAY';
         seqLed.className = 'w-2.5 h-2.5 rounded-full bg-oled-outline shrink-0';
+      }
+    }
+
+    async function togglePlayback() {
+      await initAudioEngine();
+      if (jcClient) {
+        if (!state.isPlaying) {
+          audio.lastScScheduleEnd = 0;
+          await jcClient.startTransport();
+        } else {
+          await jcClient.stopTransport();
+        }
+        return;
+      }
+      if (!state.isPlaying) {
+        audio.lastScScheduleEnd = 0; Tone.getTransport().start('+0.1');
+        applyTransportUIState(true);
+      } else {
+        Tone.getTransport().stop();
+        applyTransportUIState(false);
+      }
+    }
+
+    function onJamConnectStateChanged(jcState) {
+      if (jcPrevState && JSON.stringify(jcPrevState) === JSON.stringify(jcState)) return;
+      jcPrevState = jcState;
+
+      const inviteBtn = document.getElementById('invite-btn');
+      const joinBtn = document.getElementById('join-btn');
+      const resyncBtn = document.getElementById('resync-btn');
+      const playBtn = document.getElementById('btn-play');
+      const bpmSlider = document.getElementById('input-bpm');
+      const jamBadge = document.getElementById('jam-badge');
+      const jamStatus = document.getElementById('jam-status-label');
+
+      if (inviteBtn) inviteBtn.disabled = !jcState.canInvite || jcState.isInviting;
+      if (joinBtn) joinBtn.disabled = !jcState.canJoin || jcState.isJoining;
+      if (resyncBtn) resyncBtn.style.display = (jcState.userRole === 'Host' && jcState.isPlaying) ? 'flex' : 'none';
+      if (playBtn) playBtn.disabled = jcState.isPlaying ? !jcState.canStop : !jcState.canStart;
+      if (bpmSlider) bpmSlider.disabled = !jcState.canChangeBpm;
+
+      if (typeof jcState.bpm === 'number' && Math.round(jcState.bpm) !== state.bpm) {
+        state.bpm = Math.round(jcState.bpm);
+        if (bpmSlider) bpmSlider.value = state.bpm;
+        document.getElementById('val-bpm').textContent = state.bpm;
+        updateHeaderHUD(); drawSidechainCanvas(); syncAudioEngineToState();
+      }
+
+      if (jcState.isPlaying !== state.isPlaying) {
+        applyTransportUIState(jcState.isPlaying);
+      }
+
+      if (jamBadge) {
+        if (jcState.userRole) {
+          jamBadge.classList.remove('hidden');
+          jamBadge.textContent = jcState.userRole === 'Host'
+            ? `HOST (${jcState.sessionId || ''})`
+            : `JAM (${jcState.sessionId || ''})`;
+          if (jamStatus) jamStatus.textContent = jcBadgeText(jcState);
+        } else {
+          jamBadge.classList.add('hidden');
+          if (jamStatus) jamStatus.textContent = 'STANDALONE';
+        }
+      }
+    }
+
+    function jcBadgeText(jcState) {
+      return jcState.userRole === 'Host'
+        ? `HOSTING SESSION ${jcState.sessionId || ''}`
+        : `CONNECTED TO ${jcState.sessionId || ''}`;
+    }
+
+    async function loadJamConnectModule() {
+      const tsUrl = 'https://darzid.github.io/JamConnect/jamconnect.ts';
+      const jsUrl = 'https://darzid.github.io/JamConnect/jamconnect.js';
+
+      // 1. Primary: Load jamconnect.ts via SystemJS + plugin-typescript (matches Jam303/Jam909/JamFM)
+      if (typeof window.System !== 'undefined') {
+        window.System.config({
+          transpiler: 'ts',
+          typescriptOptions: {
+            target: 'es2020',
+            module: 'system',
+            esModuleInterop: true
+          },
+          packages: {
+            'https://darzid.github.io/JamConnect': { defaultExtension: 'ts' }
+          },
+          map: {
+            'ts': 'https://unpkg.com/plugin-typescript@8.0.0/lib/plugin.js',
+            'typescript': 'https://unpkg.com/typescript@4.9.5/lib/typescript.js'
+          },
+          meta: {
+            'typescript': { exports: 'ts' }
+          }
+        });
+        try {
+          return await window.System.import(tsUrl);
+        } catch (tsErr) {
+          console.warn('SystemJS jamconnect.ts load failed, trying jamconnect.js:', tsErr);
+          try {
+            return await import(jsUrl);
+          } catch (jsErr) {
+            throw new Error(`TS load error: ${tsErr.message || tsErr} | JS fallback error: ${jsErr.message || jsErr}`);
+          }
+        }
+      }
+
+      // 2. Fallback: Native ES module import if SystemJS did not load
+      return await import(jsUrl);
+    }
+
+    async function initJamConnect() {
+      const container = document.getElementById('jamconnect');
+      if (!container) return;
+      container.innerHTML = '<div class="text-xs font-mono text-oled-blue">Loading JamConnect module...</div>';
+      try {
+        const mod = await loadJamConnectModule();
+        const JamConnectClient = mod.JamConnectClient || (mod.default && mod.default.JamConnectClient);
+        if (!JamConnectClient) throw new Error('JamConnectClient export not found');
+        container.innerHTML = '';
+
+        jcClient = new JamConnectClient('JamBASS', container, false);
+        jcClient.bpm = state.bpm;
+        jcClient.onStateChanged = (jcState) => onJamConnectStateChanged(jcState);
+
+        jcClient.connector.getFullStateSnapshot = () => ({
+          bpm: state.bpm,
+          rootKey: state.rootKey,
+          octave: state.octave,
+          steps: cloneSteps(state.steps),
+          synth: cloneSynthParams(state.synth)
+        });
+
+        jcClient.connector.applyFullStateSnapshot = (remoteAppName, snapshot) => {
+          if (!snapshot) return;
+          jcClient.isApplyingRemoteUpdate = true;
+          try {
+            if (typeof snapshot.bpm === 'number') {
+              state.bpm = Math.round(snapshot.bpm);
+              document.getElementById('input-bpm').value = state.bpm;
+              document.getElementById('val-bpm').textContent = state.bpm;
+            }
+            if (remoteAppName === 'JamBASS') {
+              if (snapshot.rootKey && NOTE_NAMES.includes(snapshot.rootKey)) {
+                state.rootKey = snapshot.rootKey;
+                document.getElementById('select-key').value = state.rootKey;
+              }
+              if ([1, 2, 3].includes(snapshot.octave)) state.octave = snapshot.octave;
+              if (Array.isArray(snapshot.steps) && snapshot.steps.length === 16) state.steps = cloneSteps(snapshot.steps);
+              if (snapshot.synth) {
+                Object.assign(state.synth, cloneSynthParams(snapshot.synth));
+                sidechainEQ.loadConfig(state.synth.sidechainEQ, false);
+              }
+              renderSequencerGrid(); syncSynthUIToState();
+            }
+            updateHeaderHUD(); drawSidechainCanvas(); syncAudioEngineToState();
+          } finally {
+            jcClient.isApplyingRemoteUpdate = false;
+          }
+        };
+
+        // Auto-Join Jam Session when opening a shared Invite URL (?session=XXXX&token=YYYY)
+        const paramsUrl = new URLSearchParams(window.location.search);
+        const sessionParam = paramsUrl.get('session') || paramsUrl.get('s');
+        const tokenParam = paramsUrl.get('token') || paramsUrl.get('t');
+        if (sessionParam && tokenParam) {
+          document.getElementById('tab-jam')?.click();
+          jcClient.join(sessionParam, tokenParam).catch((err) => {
+            showToast(err instanceof Error ? err.message : 'Could not auto-join session', true);
+          });
+        }
+      } catch (err) {
+        console.warn('JamConnect CDN module could not be loaded:', err);
+        const detail = err && err.message ? err.message : String(err);
+        container.innerHTML = `<div class="text-xs font-mono text-oled-amber space-y-1"><div>Failed to load JamConnect module.</div><div class="text-[10px] text-slate-400 break-all">${detail}</div></div>`;
       }
     }
 
@@ -2531,6 +2768,7 @@
       document.getElementById('input-bpm').addEventListener('input', (e) => {
         state.bpm = parseInt(e.target.value, 10); document.getElementById('val-bpm').textContent = state.bpm;
         updateHeaderHUD(); drawSidechainCanvas(); syncAudioEngineToState();
+        if (jcClient && !jcClient.isApplyingRemoteUpdate) jcClient.bpm = state.bpm;
       });
       document.getElementById('select-key').addEventListener('change', (e) => { state.rootKey = e.target.value; updateHeaderHUD(); renderSequencerGrid(); });
       document.querySelectorAll('.oct-btn').forEach(btn => btn.addEventListener('click', () => {
@@ -2558,20 +2796,39 @@
       document.getElementById('input-kick-decay').addEventListener('input', (e) => { state.kickDecay = parseInt(e.target.value, 10); document.getElementById('val-kick-decay').textContent = `${state.kickDecay}ms`; syncAudioEngineToState(); });
       document.getElementById('btn-scope-mode').addEventListener('click', (e) => { state.scopeMode = state.scopeMode === 'dual' ? 'sum' : 'dual'; e.target.textContent = state.scopeMode.toUpperCase(); });
 
-      const tabSeq = document.getElementById('tab-sequencer'), tabSound = document.getElementById('tab-sound');
-      const viewSeq = document.getElementById('view-sequencer'), viewSound = document.getElementById('view-sound');
-      tabSeq.addEventListener('click', () => {
-        state.activeTab = 'sequencer';
-        tabSeq.className = 'tactile-key-active px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border-t-2 border-oled-blue cursor-pointer';
-        tabSound.className = 'tactile-key-dark px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border border-oled-outline cursor-pointer';
-        viewSeq.classList.remove('hidden'); viewSound.classList.add('hidden');
+      const tabSeq = document.getElementById('tab-sequencer'), tabSound = document.getElementById('tab-sound'), tabJam = document.getElementById('tab-jam');
+      const viewSeq = document.getElementById('view-sequencer'), viewSound = document.getElementById('view-sound'), viewJam = document.getElementById('view-jam');
+      const activeTabCls = 'tactile-key-active px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border-t-2 border-oled-blue cursor-pointer';
+      const inactiveTabCls = 'tactile-key-dark px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border border-oled-outline cursor-pointer';
+
+      function switchTab(target) {
+        state.activeTab = target;
+        tabSeq.className = target === 'sequencer' ? activeTabCls : inactiveTabCls;
+        tabSound.className = target === 'sound' ? activeTabCls : inactiveTabCls;
+        tabJam.className = target === 'jam' ? activeTabCls : inactiveTabCls;
+        viewSeq.classList.toggle('hidden', target !== 'sequencer');
+        viewSound.classList.toggle('hidden', target !== 'sound');
+        viewJam.classList.toggle('hidden', target !== 'jam');
+        if (target === 'sound') {
+          requestAnimationFrame(() => { drawVcaEnvelopeCanvas(); drawSidechainCanvas(); sidechainEQ.resizeCanvas(); sidechainEQ.renderFrame(); });
+        }
+      }
+      tabSeq.addEventListener('click', () => switchTab('sequencer'));
+      tabSound.addEventListener('click', () => switchTab('sound'));
+      tabJam.addEventListener('click', () => switchTab('jam'));
+
+      document.getElementById('invite-btn')?.addEventListener('click', async () => {
+        await initAudioEngine();
+        if (jcClient) await jcClient.invite();
+        else showToast('JamConnect not loaded', true);
       });
-      tabSound.addEventListener('click', () => {
-        state.activeTab = 'sound';
-        tabSound.className = 'tactile-key-active px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border-t-2 border-oled-blue cursor-pointer';
-        tabSeq.className = 'tactile-key-dark px-4 py-2 rounded font-label text-xs font-bold uppercase tracking-wider text-oled-on-surface border border-oled-outline cursor-pointer';
-        viewSound.classList.remove('hidden'); viewSeq.classList.add('hidden');
-        requestAnimationFrame(() => { drawVcaEnvelopeCanvas(); drawSidechainCanvas(); sidechainEQ.resizeCanvas(); sidechainEQ.renderFrame(); });
+      document.getElementById('join-btn')?.addEventListener('click', async () => {
+        await initAudioEngine();
+        if (jcClient) await jcClient.join();
+        else showToast('JamConnect not loaded', true);
+      });
+      document.getElementById('resync-btn')?.addEventListener('click', () => {
+        if (jcClient) { jcClient.connector.resync(); showToast('Resync sent'); }
       });
 
       document.getElementById('select-seq-preset').addEventListener('change', (e) => loadSequenceById(e.target.value));
@@ -2712,6 +2969,7 @@
     }
 
     window.onload = function () {
+      ensureBluetoothSafeContext();
       loadLibrariesFromStorage();
       cacheStaticDomRefs();
       drawIdleScope();
@@ -2723,6 +2981,7 @@
       syncSynthUIToState();
       updateHeaderHUD();
       bindUIEvents();
+      initJamConnect();
       requestAnimationFrame(renderOscilloscopeLoop);
     };
   </script>
