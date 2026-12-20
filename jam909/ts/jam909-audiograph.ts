@@ -597,7 +597,7 @@ export class Jam909AudioGraph extends AudioGraphBase {
   players: Record<string, TonePlayerNode>;
 
   constructor() {
-    super(parameters, -2);
+    super(parameters, -1);
     this.jam909Params = parameters;
 
     const reverb = new Tone.Reverb({
