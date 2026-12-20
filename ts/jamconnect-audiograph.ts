@@ -45,7 +45,7 @@ export class AudioGraphBase {
   merge: ToneAudioNodeLike;
   masterLevel: ToneGainLike;
 
-  constructor(parameters: AudioGraphParameters, limiterThreshold?: number = 0) {
+  constructor(parameters: AudioGraphParameters, limiterThreshold?: number = 0, compressorThreshold?: number = 0, compressorRatio?: number = 1) {
     this.params = parameters;
     this.isAudioStarted = false;
     this.onAudioInitialized = null;
@@ -63,8 +63,13 @@ export class AudioGraphBase {
     this.groupBus.connect(this.merge, 0, 0);
     this.groupBus.connect(this.merge, 1, 1);
     
+    this.masterCompressor = new Tone.Compressor(compressorThreshold, compressorRatio);
+    this.merge.connect(this.masterCompressor);
+    console.log(`Compressor threshold=${compressorThreshold}, ratio=${compressorRatio}`);
+    
     this.masterLimiter = new Tone.Limiter(limiterThreshold);
-    this.merge.connect(this.masterLimiter);
+    this.masterCompressor.connect(this.masterLimiter);
+    this.devices.effects.compressor = this.masterCompressor;
     
     let makeupGainLevel = limiterThreshold != 0 ? -limiterThreshold : 1;
     this.makeupGain = new Tone.Gain(makeupGainLevel);

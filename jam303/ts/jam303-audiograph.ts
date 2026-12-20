@@ -327,7 +327,27 @@ const parameters: Jam303Parameters = {
       options: ["4n", "2n", "0:1:0", "0:2:0", "0:3:0", "1:0:0"],
       optionNames: ["1/4", "1/2", "1/1", "2/1", "3/1", "4/1"]
     }
-  }
+  },
+  
+  compressor: {
+    threshold: {
+      value: "0",
+      deviceParameter: "threshold.value",
+      range: {
+        min: -90,
+        max: 0,
+        displayValueUnit: "db"
+      }
+    },
+    ratio: {
+      value: 1,
+      deviceParameter: "ratio.value",
+      range: {
+        min: 1,
+        max: 20
+      }
+    }
+  },
 };
 
 export class Jam303AudioGraph extends AudioGraphBase {
