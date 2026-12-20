@@ -11,6 +11,9 @@ System.config({
       defaultExtension: 'ts'
     }
   },
+  mime: {
+    'text/x-typescript': ['ts','tsx']
+  },
   meta: {
     'typescript': { 'exports': 'ts' }
   },
@@ -23,5 +26,5 @@ System.config({
   }
 });
 
-System.import('./ts/Jam303-app')
+System.import('./ts/jam303-app')
   .catch(console.error.bind(console));
