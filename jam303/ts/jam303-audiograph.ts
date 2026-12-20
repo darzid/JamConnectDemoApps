@@ -459,12 +459,12 @@ export class Jam303AudioGraph extends AudioGraphBase {
   ): void {
     try {
       if (accent) {
-        this.tb303.volume.setValueAtTime(4, time);
+        this.tb303.volume.setValueAtTime(-4, time);
         this.tb303.filterEnvelope.octaves =
           this.params.tb303.envMod.value * 7.5 * this.params.tb303.accent.value;
         this.tb303.envelope.decay = this.params.tb303.decay.value * 0.7;
       } else {
-        this.tb303.volume.setValueAtTime(0, time);
+        this.tb303.volume.setValueAtTime(-8, time);
         this.tb303.filterEnvelope.octaves = this.params.tb303.envMod.value * 4.5;
         this.tb303.envelope.decay = this.params.tb303.decay.value;
       }
