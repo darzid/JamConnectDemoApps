@@ -19,8 +19,8 @@ export class Jam909App extends JamConnectApp {
   constructor() {
     const audioGraph = new Jam909AudioGraph();
     super("jam909", audioGraph, {
-      visualizerStrokeColor: "#de9e09",
-      visualizerBackgroundColor: "#100B09",
+      visualizerStrokeColor: "#FBBF24",
+      visualizerBackgroundColor: "#151B24",
       themeColorName: "amber"
     });
     this.jam909AudioGraph = audioGraph;
@@ -79,14 +79,14 @@ export class Jam909App extends JamConnectApp {
             : "mixer-knob";
 
     return `
-      <div class="device-knob ${knobClass} flex flex-col items-center">
-        <span class="non-mixer-element text-[10px] font-extrabold uppercase text-slate-700 mb-0.5">${parameterName.toUpperCase()}</span>
-        <div class="knob-container" id="${deviceName}.${parameterName}" data-value="1">
-          <div class="knob-body"></div>
-          <div class="knob-cap"></div>
-          <div class="knob-indicator"></div>
+      <div class="device-knob ${knobClass} flex flex-col items-center gap-0.5">
+        <span class="non-mixer-element font-label text-[10px] uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
+        <div class="w-12 h-12 rounded-full metal-knob-bezel p-1 flex items-center justify-center">
+          <div id="${deviceName}.${parameterName}" data-value="1" class="knob-dial w-full h-full rounded-full bg-oled-surface border border-oled-outline relative">
+            <span class="absolute top-1 left-1/2 -translate-x-1/2 w-1 h-2.5 rounded-full bg-oled-blue"></span>
+          </div>
         </div>
-        <span class="non-mixer-element text-[9px] font-mono text-slate-600 mt-0.5 mb-1.5" data-parameter="${deviceName}.${parameterName}">100</span>
+        <span class="non-mixer-element font-mono text-[10px] tabular-nums text-light-on-surface mb-1" data-parameter="${deviceName}.${parameterName}">100</span>
       </div>`;
   }
 
