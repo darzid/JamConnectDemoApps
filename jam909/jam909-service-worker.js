@@ -1,4 +1,4 @@
-const CACHE_NAME = 'Jam909-v1.0.4';
+const CACHE_NAME = 'Jam909-v1.0.10';
 const ASSETS = [
   './',
   
@@ -18,6 +18,18 @@ const ASSETS = [
   '/js/controls/visualizer.js',
   '/js/controls/level-meter.js',
   
+  '/ts/jamconnect-audiograph.ts',
+  '/ts/jamconnect-app.ts',
+  '/ts/jamconnect-sequencer.ts',
+  '/ts/controls/knob.ts',
+  '/ts/controls/switch.ts',
+  '/ts/controls/toggle.ts',
+  '/ts/server.ts',
+  '/ts/controls/tabcontrol.ts',
+  '/ts/qrcodemanager.ts',
+  '/ts/controls/visualizer.ts',
+  '/ts/controls/level-meter.ts',
+  
   './css/jam909.css',
   './js/devices/TR909Toms.js',
   './js/devices/TR909Snare.js',
@@ -26,6 +38,15 @@ const ASSETS = [
   './js/jam909-audiograph.js',
   './js/jam909-sequencer.js',
   './jam909.html',
+  
+  './ts/devices/TR909Toms.ts',
+  './ts/devices/TR909Snare.ts',
+  './ts/devices/TR909Rimshot.ts',
+  './ts/jam909-app.ts',
+  './ts/jam909-audiograph.ts',
+  './ts/jam909-sequencer.ts',
+  './jam909-ts.html',
+  
   './jam909-manifest.json'
 ];
 
