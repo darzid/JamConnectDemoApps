@@ -184,6 +184,7 @@ export class Jam303Sequencer extends SequencerBase {
 
     this.updateButtonState();
     this.nextStep();
+    this.randomizePattern();
   }
 
   get currentEditStep(): number {
