@@ -36,6 +36,9 @@ jobs:
           mkdir -p _site
           
           cp index.html jamconnect-manifest.json jamconnect-app.js jamconnect-service-worker.js _site
+
+          mkdir -p _site/ts
+          cp -r ./ts/* _site/ts
           
           mkdir -p _site/css
           cp -r ./css/* _site/css
@@ -66,6 +69,40 @@ jobs:
           
           mkdir -p _site/jamBASS
           cp -r ./jamBASS/* _site/jamBASS
+
+      - name: Precompile TypeScript demos
+        run: |
+          npm install --global esbuild@0.25.0
+
+          mkdir -p _site/JamConnect
+          curl --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/darzid/JamConnect/6fec62ed8715c3359bf91735a733ddadf8becdc3/jamconnect.js \
+            --output _site/JamConnect/jamconnect.js
+          printf '\nexport { JamConnectClient };\n' >> _site/JamConnect/jamconnect.js
+
+          sed -i 's#https://darzid.github.io/JamConnect/jamconnect.ts#../JamConnect/jamconnect.js#g' _site/ts/*.ts
+          for app in jam303 jam909 jamFM; do
+            sed -i 's#https://darzid.github.io/JamConnect/jamconnect.ts#../../JamConnect/jamconnect.js#g' "_site/$app"/ts/*.ts
+          done
+
+          esbuild _site/jam303/ts/jam303-app.ts --bundle --format=esm --target=es2020 --minify --outfile=_site/jam303/js/jam303-app.js
+          esbuild _site/jam909/ts/jam909-app.ts --bundle --format=esm --target=es2020 --minify --outfile=_site/jam909/js/jam909-app.js
+          esbuild _site/jamFM/ts/jamFM-app.ts --bundle --format=esm --target=es2020 --minify --outfile=_site/jamFM/js/jamFM-app.js
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          for app in ("jam303", "jam909", "jamFM"):
+              page = Path("_site") / app / f"{app}-ts.html"
+              html = page.read_text()
+              html = html.replace('  <script src="//unpkg.com/systemjs@0.19.47/dist/system.js"></script>\n', "")
+              html = html.replace('  <script src="https://darzid.github.io/JamConnect/jamconnect.ts"></script>\n', "")
+              html = html.replace(
+                  '  <script src="config.js"></script>',
+                  f'  <script type="module" src="./js/{app}-app.js"></script>',
+              )
+              page.write_text(html)
+          PY
           
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
