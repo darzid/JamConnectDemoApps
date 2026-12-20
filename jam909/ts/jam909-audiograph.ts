@@ -64,10 +64,15 @@ export interface Jam909Parameters extends AudioGraphParameters {
   };
   distortion: {
     distortion: NumericParamDef;
+    oversample: OptionParamDef<"none" | "2x" | "4x">;
   };
   compressor: {
     threshold: NumericParamDef;
     ratio: NumericParamDef;
+  };
+  limiter: {
+    threshold: NumericParamDef;
+    makeup: NumericParamDef;
   };
   BD: BassDrumParams;
   SD: TunedDrumParams;
@@ -82,60 +87,6 @@ export interface Jam909Parameters extends AudioGraphParameters {
 }
 
 const parameters: Jam909Parameters = {
-  reverb: {
-    preDelay: {
-      value: 0,
-      deviceParameter: "preDelay",
-      range: {
-        min: 0,
-        max: 0.2,
-        displayValueMultiplier: 1000,
-        displayValueUnit: "ms"
-      }
-    },
-    decay: {
-      value: 0.25,
-      deviceParameter: "decay",
-      midiControlMapping: 91,
-      range: {
-        min: 0.001,
-        max: 1,
-        displayValueMultiplier: 1000,
-        displayValueUnit: "ms"
-      }
-    }
-  },
-  distortion: {
-    distortion: {
-      value: 0,
-      deviceParameter: "distortion",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    }
-  },
-  compressor: {
-    threshold: {
-      value: "0",
-      deviceParameter: "threshold.value",
-      range: {
-        min: -90,
-        max: 0,
-        displayValueUnit: "db"
-      }
-    },
-    ratio: {
-      value: 1,
-      deviceParameter: "ratio.value",
-      range: {
-        min: 1,
-        max: 20
-      }
-    }
-  },
   BD: {
     level: {
       value: 1,
@@ -610,7 +561,90 @@ const parameters: Jam909Parameters = {
         max: 2
       }
     }
-  }
+  },
+  
+  reverb: {
+    preDelay: {
+      value: 0,
+      deviceParameter: "preDelay",
+      range: {
+        min: 0,
+        max: 0.2,
+        displayValueMultiplier: 1000,
+        displayValueUnit: "ms"
+      }
+    },
+    decay: {
+      value: 0.25,
+      deviceParameter: "decay",
+      midiControlMapping: 91,
+      range: {
+        min: 0.001,
+        max: 1,
+        displayValueMultiplier: 1000,
+        displayValueUnit: "ms"
+      }
+    }
+  },
+  
+  distortion: {
+    distortion: {
+      value: 0,
+      deviceParameter: "distortion",
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 100,
+        displayValueUnit: "%"
+      }
+    },
+    oversample: {
+      value: "none",
+      deviceParameter: "oversample",
+      options: ["none", "2x", "4x"],
+      optionNames: ["none", "2x", "4x"]
+    },
+  },
+  
+  compressor: {
+    threshold: {
+      value: "0",
+      deviceParameter: "threshold.value",
+      range: {
+        min: -90,
+        max: 0,
+        displayValueUnit: "db"
+      }
+    },
+    ratio: {
+      value: 1,
+      deviceParameter: "ratio.value",
+      range: {
+        min: 1,
+        max: 20
+      }
+    }
+  },
+  
+  limiter: {
+    threshold: {
+      value: "-1",
+      deviceParameter: "threshold.value",
+      range: {
+        min: -10,
+        max: 0,
+        displayValueUnit: "db"
+      }
+    },
+    makeup: {
+      value: 2,
+      deviceParameter: "makeupGain",
+      range: {
+        min: 1,
+        max: 10
+      }
+    }
+  },
 };
 
 export class Jam909AudioGraph extends AudioGraphBase {
@@ -631,6 +665,7 @@ export class Jam909AudioGraph extends AudioGraphBase {
 
     const distortion = new Tone.Distortion({
       distortion: this.jam909Params.distortion.distortion.value,
+      oversample: this.jam909Params.distortion.oversample.value,
       wet: 1
     }).connect(this.groupBus);
     this.devices.effects.distortion = distortion as unknown as AudioDeviceLike;

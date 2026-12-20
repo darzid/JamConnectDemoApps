@@ -146,64 +146,6 @@ export interface Jam303Parameters extends AudioGraphParameters {
 }
 
 const parameters: Jam303Parameters = {
-  delay: {
-    rate: {
-      value: "8n.",
-      deviceParameter: "delayTime.value",
-      options: ["16n.", "16n", "8n.", "8n", "4n.", "4n", "2n", "1n"],
-      optionNames: ["1/16.", "1/16", "1/8.", "1/8", "1/4.", "1/4", "1/2", "1/1"]
-    },
-    feedback: {
-      value: 0.3,
-      deviceParameter: "feedback.value",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    },
-    amount: {
-      value: 0.25,
-      deviceParameter: "wet.value",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    }
-  },
-
-  distortion: {
-    oversample: {
-      value: "none",
-      deviceParameter: "oversample",
-      options: ["none", "2x", "4x"],
-      optionNames: ["none", "2x", "4x"]
-    },
-    drive: {
-      value: 0.35,
-      deviceParameter: "distortion",
-      midiControlMapping: 77,
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    },
-    dryWet: {
-      value: 0.6,
-      deviceParameter: "wet.value",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    }
-  },
 
   tb303: {
     tune: {
@@ -326,6 +268,65 @@ const parameters: Jam303Parameters = {
       deviceParameter: "frequency.value",
       options: ["4n", "2n", "0:1:0", "0:2:0", "0:3:0", "1:0:0"],
       optionNames: ["1/4", "1/2", "1/1", "2/1", "3/1", "4/1"]
+    }
+  },
+  
+  delay: {
+    rate: {
+      value: "8n.",
+      deviceParameter: "delayTime.value",
+      options: ["16n.", "16n", "8n.", "8n", "4n.", "4n", "2n", "1n"],
+      optionNames: ["1/16.", "1/16", "1/8.", "1/8", "1/4.", "1/4", "1/2", "1/1"]
+    },
+    feedback: {
+      value: 0.3,
+      deviceParameter: "feedback.value",
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 100,
+        displayValueUnit: "%"
+      }
+    },
+    amount: {
+      value: 0.25,
+      deviceParameter: "wet.value",
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 100,
+        displayValueUnit: "%"
+      }
+    }
+  },
+
+  distortion: {
+    oversample: {
+      value: "none",
+      deviceParameter: "oversample",
+      options: ["none", "2x", "4x"],
+      optionNames: ["none", "2x", "4x"]
+    },
+    drive: {
+      value: 0.35,
+      deviceParameter: "distortion",
+      midiControlMapping: 77,
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 100,
+        displayValueUnit: "%"
+      }
+    },
+    dryWet: {
+      value: 0.6,
+      deviceParameter: "wet.value",
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 100,
+        displayValueUnit: "%"
+      }
     }
   },
   

@@ -69,6 +69,7 @@ export class Jam909App extends JamConnectApp {
   createKnobHtml(deviceName: string, parameterName: string): string {
   	const mixerKnobs = {
   		"compressor": "threshold",
+  		"limiter": "threshold",
   		"reverb": "decay",
   		"distortion": "distortion",
   		"*": "level"
@@ -82,19 +83,6 @@ export class Jam909App extends JamConnectApp {
   	
     const knobClass = isMixerKnob ? "mixer-knob" : "non-mixer-knob";
     
-    /*  deviceName === "compressor" ? 
-        parameterName !== "threshold"
-          ? "non-mixer-knob" 
-          : "mixer-knob"
-        : deviceName === "reverb"
-	        ? parameterName !== "decay"
-	          ? "non-mixer-knob"
-	          : "mixer-knob"
-	        : deviceName === "distortion"
-	          ? "mixer-knob"
-	          : parameterName !== "level"
-	            ? "non-mixer-knob"
-	            : "mixer-knob";*/
 
     return `
       <div class="device-knob ${knobClass} flex flex-col items-center gap-0.5">
@@ -108,6 +96,51 @@ export class Jam909App extends JamConnectApp {
       </div>`;
   }
 
+  createParameterSwitch(
+    parameterId: string,
+    parameterControlMapping: AudioParameterDefinition
+  ): void {
+    const [deviceName, parameterName] = parameterId.split(".");
+    const deviceSwitches = document.getElementById(deviceName + "-knobs");
+    
+    const options = Array.isArray(parameterControlMapping.options)
+      ? (parameterControlMapping.options as string[])
+      : [];
+    const optionNames = Array.isArray(parameterControlMapping.optionNames)
+      ? (parameterControlMapping.optionNames as string[])
+      : options;
+
+    if (deviceSwitches) {
+      console.log("createParameterSwitch", options)
+      deviceSwitches.innerHTML += this.createSwitchHtml(
+        deviceName,
+        parameterName,
+        options,
+        optionNames
+      );
+    }
+  }
+
+  createSwitchHtml(
+    deviceName: string,
+    parameterName: string,
+    options: string[],
+    optionNames: string[]
+  ): string {
+    let buttonsHtml = "";
+    options.forEach((option, index) => {
+      const activeClass = index === 0 ? "active-led " : "";
+      const label = optionNames[index] ?? option;
+      buttonsHtml += `<button data-parameter="${deviceName}.${parameterName}" data-value="${option}" class="${activeClass}studio-switch-btn tactile-key px-2 py-1 rounded-xs border border-metal-silver-border font-mono text-mono-sm uppercase text-light-on-surface">${label}</button>`;
+    });
+
+    return `
+      <div class="device-switch non-mixer-knob flex flex-wrap items-center justify-between gap-gutter-sm">
+        <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
+        <div id="${deviceName}.${parameterName}" class="items-center inline-flex flex-wrap rounded-sm bg-metal-silver-dark border border-metal-silver-border p-gutter-xs gap-gutter-xs">${buttonsHtml}</div>
+      </div>`;
+  }
+  
   expandCollapseAllDevices(): void {
     const isMixer = this.mixerMode;
     this.deviceKnobs.forEach((container) => container.classList.toggle("expanded", !isMixer));

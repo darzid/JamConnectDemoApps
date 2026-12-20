@@ -64,15 +64,26 @@ export class AudioGraphBase {
     this.groupBus.connect(this.merge, 1, 1);
     
     this.masterCompressor = new Tone.Compressor(compressorThreshold, compressorRatio);
+    this.devices.effects.compressor = this.masterCompressor;
+    
     this.merge.connect(this.masterCompressor);
     console.log(`Compressor threshold=${compressorThreshold}, ratio=${compressorRatio}`);
     
     this.masterLimiter = new Tone.Limiter(limiterThreshold);
+    this.devices.effects.limiter = this.masterLimiter;
+    
+    
     this.masterCompressor.connect(this.masterLimiter);
-    this.devices.effects.compressor = this.masterCompressor;
     
     let makeupGainLevel = limiterThreshold != 0 ? -limiterThreshold : 1;
     this.makeupGain = new Tone.Gain(makeupGainLevel);
+    Object.defineProperty(this.masterLimiter, "makeup", {
+      get: () => this.makeupGain.gain.value,
+      set: (val: number) => {
+        this.makeupGain.gain.value = val;
+      }
+    });
+    
     console.log("Makeup gain: " + (this.makeupGain.gain.value));
     this.masterLimiter.connect(this.makeupGain);
     
