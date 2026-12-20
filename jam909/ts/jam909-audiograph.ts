@@ -597,7 +597,7 @@ export class Jam909AudioGraph extends AudioGraphBase {
   players: Record<string, TonePlayerNode>;
 
   constructor() {
-    super(parameters);
+    super(parameters, -1);
     this.jam909Params = parameters;
 
     const reverb = new Tone.Reverb({
@@ -863,13 +863,25 @@ export class Jam909AudioGraph extends AudioGraphBase {
         voice = this.createCP().toDestination() as unknown as DrumVoiceLike;
         this.playDrum(voice, 0, 1.0);
       } else if (instrumentName === "LT") {
-        voice = this.createLT().toDestination() as unknown as DrumVoiceLike;
+        voice = new TR909TomVoice("low", {
+          tune: this.jam909Params.LT.tune.value,
+          decay: this.jam909Params.LT.decay.value,
+          level: 1
+        }).toDestination() as unknown as DrumVoiceLike;
         this.playDrum(voice, 0, 1.0);
       } else if (instrumentName === "MT") {
-        voice = this.createMT().toDestination() as unknown as DrumVoiceLike;
+        voice = new TR909TomVoice("mid", {
+          tune: this.jam909Params.MT.tune.value,
+          decay: this.jam909Params.MT.decay.value,
+          level: 1
+        }).toDestination() as unknown as DrumVoiceLike;
         this.playDrum(voice, 0, 1.0);
       } else if (instrumentName === "HT") {
-        voice = this.createHT().toDestination() as unknown as DrumVoiceLike;
+        voice = new TR909TomVoice("hi", {
+          tune: this.jam909Params.HT.tune.value,
+          decay: this.jam909Params.HT.decay.value,
+          level: 1
+        }).toDestination() as unknown as DrumVoiceLike;
         this.playDrum(voice, 0, 1.0);
       } else if (instrumentName === "CH") {
         voice = this.createCH().toDestination() as unknown as DrumVoiceLike;

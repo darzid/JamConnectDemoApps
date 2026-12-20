@@ -45,7 +45,7 @@ export class AudioGraphBase {
   merge: ToneAudioNodeLike;
   masterLevel: ToneGainLike;
 
-  constructor(parameters: AudioGraphParameters) {
+  constructor(parameters: AudioGraphParameters, limiterThreshold?: number = 0) {
     this.params = parameters;
     this.isAudioStarted = false;
     this.onAudioInitialized = null;
@@ -62,8 +62,12 @@ export class AudioGraphBase {
     this.merge = new Tone.Merge();
     this.groupBus.connect(this.merge, 0, 0);
     this.groupBus.connect(this.merge, 1, 1);
+    
+    this.masterLimiter = new Tone.Limiter(limiterThreshold);
+    this.merge.connect(this.masterLimiter);
+    
     this.masterLevel = new Tone.Gain();
-    this.merge.connect(this.masterLevel);
+    this.masterLimiter.connect(this.masterLevel);
 
     console.log("groupbus outputs", this.groupBus.numberOfOutputs);
   }
