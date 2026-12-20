@@ -4,8 +4,10 @@ import { JamConnectApp } from "../../js/jamconnect-app.js";
 
 export class Jam303App extends JamConnectApp {
   constructor() {
-    super("jam303", new Jam303AudioGraph(), { visualizerStrokeColor: "#22c55e" });
-    
+    super("jam303", new Jam303AudioGraph(), {
+      visualizerStrokeColor: "#62DF7D",
+      visualizerBackgroundColor: "#151B24"
+    });
     super.registerServiceWorker("/jam303/jam303-service-worker.js", "/jam303/");
     this.sequencer = new Jam303Sequencer(this.jcClient, this.audioGraph, this.themeColorName);
     
@@ -23,17 +25,17 @@ export class Jam303App extends JamConnectApp {
   }
   
   createKnobHtml(deviceName, parameterName) {
-    let html = `
-      <div class="flex flex-col items-center">
-        <span class="text-[11px] font-extrabold uppercase text-slate-700 mb-1">${parameterName.toUpperCase()}</span>
-        <div class="knob-container" id="${deviceName}.${parameterName}" data-value="0.4">
-          <div class="knob-body"></div>
-          <div class="knob-cap"></div>
-          <div class="knob-indicator"></div>
+    const indicatorColor = parameterName === "accent" ? "bg-oled-amber" : "bg-oled-blue";
+    return `
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
+        <div class="w-16 h-16 rounded-full metal-knob-bezel p-1 flex items-center justify-center">
+          <div id="${deviceName}.${parameterName}" data-value="0.4" class="knob-dial w-full h-full rounded-full bg-oled-surface border border-oled-outline relative">
+            <span class="absolute top-1.5 left-1/2 -translate-x-1/2 w-1 h-3.5 rounded-full ${indicatorColor}"></span>
+          </div>
         </div>
-        <span class="text-[10px] font-mono text-slate-600 mt-1" data-parameter="${deviceName}.${parameterName}" >400 Hz</span>
+        <span class="font-mono text-mono-sm tabular-nums text-light-on-surface" data-parameter="${deviceName}.${parameterName}">--</span>
       </div>`;
-    return html;
   }
   
   createParameterSwitch(parameterId, parameterControlMapping) {
@@ -48,20 +50,17 @@ export class Jam303App extends JamConnectApp {
   
   createSwitchHtml(deviceName, parameterName, options, optionNames) {
     let buttonsHtml = "";
-    
-    let index = 0;
-    console.log("options", options)
-    options.forEach(option => {
-      let activeClass = (index == 0) ? "active-led " : "";
-      buttonsHtml += `<button data-parameter="${deviceName}.${parameterName}" data-value="${option}" class="${activeClass} min-w-[30px] px-0.5 py-1 text-[10px] font-bold rounded synth-btn text-slate-900 mr-1">${optionNames[index]}</button>`;
-      index++;
+    options.forEach((option, index) => {
+      const activeClass = index === 0 ? "active-led " : "";
+      const label = optionNames[index] ?? option;
+      buttonsHtml += `<button data-parameter="${deviceName}.${parameterName}" data-value="${option}" class="${activeClass}studio-switch-btn tactile-key px-2 py-1 rounded-xs border border-metal-silver-border font-mono text-mono-sm uppercase text-light-on-surface">${label}</button>`;
     });
-    
-    //<div id="${deviceName}.${parameterName}" class="flex flex-row gap-0 p-0 text-center">${buttonsHtml}</div>
-    let html = `<div class="min-w-[70px] device-switch flex flex-col mb-1 flex-start">
-        <span class="text-[11px] font-extrabold uppercase text-slate-700 mb-0">${parameterName.toUpperCase()}</span>
-        <div id="${deviceName}.${parameterName}" class="text-center">${buttonsHtml}</div></div>`;
-    return html;
+
+    return `
+      <div class="device-switch flex flex-wrap items-center justify-between gap-gutter-sm">
+        <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
+        <div id="${deviceName}.${parameterName}" class="inline-flex flex-wrap rounded-sm bg-metal-silver-dark border border-metal-silver-border p-gutter-xs gap-gutter-xs">${buttonsHtml}</div>
+      </div>`;
   }
 
   jamConnectNotePlayed(appName, instrument, note, velocity, duration, time) {
