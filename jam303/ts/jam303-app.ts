@@ -46,8 +46,8 @@ export class Jam303App extends JamConnectApp {
     return `
       <div class="flex flex-col items-center gap-gutter-xs">
         <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
-        <div id="${deviceName}.${parameterName}" class="w-16 h-16 rounded-full metal-knob-bezel p-1 flex items-center justify-center">
-          <div data-value="0.4" class="knob-dial w-full h-full rounded-full bg-oled-surface border border-oled-outline relative">
+        <div class="w-16 h-16 rounded-full metal-knob-bezel p-1 flex items-center justify-center">
+          <div id="${deviceName}.${parameterName}" data-value="0.4" class="knob-dial w-full h-full rounded-full bg-oled-surface border border-oled-outline relative">
             <span class="absolute top-1.5 left-1/2 -translate-x-1/2 w-1 h-3.5 rounded-full ${indicatorColor}"></span>
           </div>
         </div>
