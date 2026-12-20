@@ -280,10 +280,10 @@ const parameters: Jam303Parameters = {
   cutoffLfo: {
     amount: {
       value: 0,
-      deviceParameter: "amplitude.value",
+      deviceParameter: "amount",
       range: {
         min: 0,
-        max: 4
+        max: 1
       }
     },
     phase: {
@@ -450,10 +450,17 @@ export class Jam303AudioGraph extends AudioGraphBase {
       this.params.tb303.cutoff.range.min,
       this.params.tb303.cutoff.range.max
     );
+    this.cutoffLfo.amplitude.value = 0;
     this.cutoffLfo.phase = this.params.cutoffLfo.phase.value;
     this.cutoffLfo.connect(this.filter.frequency);
     this.cutoffLfo.start();
     this.devices.modules.cutoffLfo = this.cutoffLfo;
+    Object.defineProperty(this.cutoffLfo, "amount", {
+      get: () => this.cutoffLfo.amplitude.value,
+      set: (val: number) => {
+        this.cutoffLfo.amplitude.value = val;
+      }
+    });
     
     // Resonance LFO
     this.resonanceLfo = new Tone.LFO(
@@ -461,6 +468,7 @@ export class Jam303AudioGraph extends AudioGraphBase {
       this.params.tb303.resonance.range.min,
       this.params.tb303.resonance.range.max
     );
+    this.resonanceLfo.amplitude.value = 0;
     this.resonanceLfo.phase = this.params.resonanceLfo.phase.value;
     this.resonanceLfo.start();
     this.devices.modules.resonanceLfo = this.resonanceLfo;

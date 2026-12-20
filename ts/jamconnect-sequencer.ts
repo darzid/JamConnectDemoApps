@@ -294,7 +294,7 @@ export class SequencerBase {
     this.stepControls[name] = {
       themeColorName,
       options,
-      className: ` w-full bg-slate-950 text-[10px] font-mono border border-slate-700 rounded p-0.5 outline-none cursor-pointer text-${themeColorName}-400 focus:border-${themeColorName}-500`
+      className: ` w-full bg-slate-950 text-[10px] font-mono border border-slate-700 rounded px-2 py-1 my-2 outline-none cursor-pointer text-${themeColorName}-400 focus:border-${themeColorName}-500`
     };
   }
 
@@ -389,11 +389,11 @@ export class SequencerBase {
       let stepHtml = `
         <div id="step-${stepIndex}" class="items-center" style="display: flex; flex-direction: column">
            <span class="text-[9px] font-mono text-slate-500 mb-0.5">${stepIndex + 1}</span>
-           <div id="step-led-${stepIndex}" class="w-3 h-3 rounded-full bg-slate-950 border border-slate-800 transition-all duration-75"></div>`;
+           <div id="step-led-${stepIndex}" class="w-4 h-3 rounded-full bg-slate-950 border border-slate-800 transition-all duration-75"></div>`;
 
       Object.keys(this.stepControls).forEach((controlName) => {
         const isButton = Boolean(this.stepControls[controlName].activeText);
-        const controlContainerClass = isButton ? " mb-0.5 mt-1 w-6 h-5 note-button" : " ";
+        const controlContainerClass = isButton ? " mb-0.5 mt-1 w-8 h-5 note-button" : " ";
         stepHtml += `<div id="step-${controlName}-${stepIndex}" class="${controlContainerClass}"></div>`;
       });
       stepHtml += "</div>";
