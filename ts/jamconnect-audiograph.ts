@@ -66,7 +66,8 @@ export class AudioGraphBase {
     this.masterLimiter = new Tone.Limiter(limiterThreshold);
     this.merge.connect(this.masterLimiter);
     
-    this.makeupGain = new Tone.Gain(-limiterThreshold);
+    let makeupGainLevel = limiterThreshold != 0 ? -limiterThreshold : 1;
+    this.makeupGain = new Tone.Gain(makeupGainLevel);
     console.log("Makeup gain: " + (this.makeupGain.gain.value));
     this.masterLimiter.connect(this.makeupGain);
     
