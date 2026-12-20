@@ -66,8 +66,12 @@ export class AudioGraphBase {
     this.masterLimiter = new Tone.Limiter(limiterThreshold);
     this.merge.connect(this.masterLimiter);
     
+    this.makeupGain = new Tone.Gain(-limiterThreshold);
+    console.log("Makeup gain: " + (this.makeupGain.gain.value));
+    this.masterLimiter.connect(this.makeupGain);
+    
     this.masterLevel = new Tone.Gain();
-    this.masterLimiter.connect(this.masterLevel);
+    this.makeupGain.connect(this.masterLevel);
 
     console.log("groupbus outputs", this.groupBus.numberOfOutputs);
   }

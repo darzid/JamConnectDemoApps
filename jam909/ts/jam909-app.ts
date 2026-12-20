@@ -189,7 +189,7 @@ export class Jam909App extends JamConnectApp {
       // Normal playback: fire pre-rendered sample (zero DSP cost)
       const player = this.jam909AudioGraph.players[instrumentName];
       if (player && player.loaded) {
-        player.start(time, 0, undefined, velocity);
+        player.start(time, 0);
       }
     }
   }
