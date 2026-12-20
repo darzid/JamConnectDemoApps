@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title></title>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/15.1.22/Tone.js"></script>
+</head>
+
+<body>
+	<script type="module">
+import { SidechainEQ } from "./DynamicEQ";
+
+const eq = new SidechainEQ([
+  { id: "low", frequency: 80, type: "peaking", Q: 1.4, defaultGain: 1, sidechainAmount: -10 },
+  { id: "mid", frequency: 1200, type: "peaking", Q: 1.0, defaultGain: 0, sidechainAmount: -6 },
+]);
+
+// Main signal
+const pad = new Tone.Player("pad.wav").start();
+pad.connect(eq.input);
+eq.toDestination();
+
+// Route different sidechain triggers to different bands
+const kick = new Tone.Player("kick.wav").toDestination().start();
+const snare = new Tone.Player("snare.wav").toDestination().start();
+
+eq.getBand("low")?.connectSidechain(kick);
+eq.getBand("mid")?.connectSidechain(snare);
+
+	</script>
+</body>
+
+</html>
