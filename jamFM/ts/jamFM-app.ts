@@ -11,7 +11,12 @@ export class JamFMApp extends JamConnectApp {
 
   constructor() {
     const audioGraph = new JamFMAudioGraph();
-    super("jamFM", audioGraph, { visualizerStrokeColor: "#22c55e" });
+    super("jamFM", audioGraph, {
+      visualizerStrokeColor: "#FBBF24",
+      visualizerBackgroundColor: "#151B24",
+      themeColorName: "amber"
+    });
+    
     this.fmAudioGraph = audioGraph;
 
     super.registerServiceWorker("/jamFM/jamFM-service-worker.js", "/jamFM/");
@@ -45,14 +50,14 @@ export class JamFMApp extends JamConnectApp {
 
   createKnobHtml(deviceName: string, parameterName: string): string {
     return `
-      <div class="min-w-[80px] device-knob flex flex-col items-center">
-        <span class="text-[11px] font-extrabold uppercase text-slate-700 mb-0.5">${parameterName.toUpperCase()}</span>
-        <div class="knob-container" id="${deviceName}.${parameterName}" data-value="1">
-          <div class="knob-body"></div>
-          <div class="knob-cap"></div>
-          <div class="knob-indicator"></div>
+      <div class="device-knob flex flex-col items-center gap-gutter-xs">
+        <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
+        <div class="w-14 h-14 rounded-full metal-knob-bezel p-1 flex items-center justify-center">
+          <div id="${deviceName}.${parameterName}" data-value="1" class="knob-dial w-full h-full rounded-full bg-oled-surface border border-oled-outline relative">
+            <span class="absolute top-1 left-1/2 -translate-x-1/2 w-1 h-3 rounded-full bg-oled-gold"></span>
+          </div>
         </div>
-        <span class="non-mixer-element text-[9px] font-mono text-slate-600 mt-0.5 mb-1.5" data-parameter="${deviceName}.${parameterName}">100</span>
+        <span class="non-mixer-element font-mono text-mono-sm tabular-nums text-light-on-surface" data-parameter="${deviceName}.${parameterName}">--</span>
       </div>`;
   }
 
@@ -86,16 +91,23 @@ export class JamFMApp extends JamConnectApp {
     options: Array<string | number>,
     optionNames: string[]
   ): string {
+    const isGrid = options.length > 3;
     let buttonsHtml = "";
     options.forEach((option, index) => {
       const activeClass = index === 0 ? "active-led " : "";
       const label = optionNames[index] ?? String(option);
-      buttonsHtml += `<button data-parameter="${deviceName}.${parameterName}" data-value="${option}" class="${activeClass} min-w-[30px] px-0.5 py-1 text-[10px] font-bold rounded synth-btn text-slate-900 mr-1">${label}</button>`;
+      buttonsHtml += `<button data-parameter="${deviceName}.${parameterName}" data-value="${option}" class="${activeClass}studio-switch-btn tactile-key px-2 py-1 rounded-xs border border-metal-silver-border font-mono text-mono-sm uppercase text-light-on-surface">${label}</button>`;
     });
 
-    return `<div class="min-w-[70px] max-w-[130px] device-switch flex flex-col mb-1 flex-start">
-        <span class="text-[11px] font-extrabold uppercase text-slate-700 mb-0">${parameterName.toUpperCase()}</span>
-        <div id="${deviceName}.${parameterName}" class="text-center">${buttonsHtml}</div></div>`;
+    const containerClass = isGrid
+      ? "grid grid-cols-3 gap-gutter-xs"
+      : "inline-flex rounded-sm bg-metal-silver-dark border border-metal-silver-border p-gutter-xs gap-gutter-xs";
+
+    return `
+      <div class="device-switch flex flex-col items-center gap-gutter-xs">
+        <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
+        <div id="${deviceName}.${parameterName}" class="${containerClass}">${buttonsHtml}</div>
+      </div>`;
   }
 
   onReceiveMidiNoteOn(

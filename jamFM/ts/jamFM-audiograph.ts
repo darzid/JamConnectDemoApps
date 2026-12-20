@@ -62,9 +62,9 @@ export interface JamFMParameters extends AudioGraphParameters {
     [key: string]: AudioParameterDefinition;
   };
   delay: {
-    time: OptionParamDef;
     feedback: NumericParamDef;
     dryWet: NumericParamDef;
+    time: OptionParamDef;
     [key: string]: AudioParameterDefinition;
   };
   reverb: {
@@ -186,12 +186,6 @@ const parameters: JamFMParameters = {
   },
 
   filter: {
-    type: {
-      value: "lowpass",
-      deviceParameter: "type",
-      options: ["lowpass", "highpass"],
-      optionNames: ["LP", "HP"]
-    },
     cutoff: {
       value: 400,
       deviceParameter: "frequency.value",
@@ -201,6 +195,12 @@ const parameters: JamFMParameters = {
         max: 2800,
         displayValueUnit: "Hz"
       }
+    },
+    type: {
+      value: "lowpass",
+      deviceParameter: "type",
+      options: ["lowpass", "highpass"],
+      optionNames: ["LP", "HP"]
     },
     resonance: {
       value: 7,
@@ -304,12 +304,6 @@ const parameters: JamFMParameters = {
   },
 
   delay: {
-    time: {
-      value: "8n.",
-      deviceParameter: "delayTime.value",
-      options: ["16n.", "16n", "8n.", "8n", "4n.", "4n", "2n.", "2n", "1n"],
-      optionNames: ["1/16.", "1/16", "1/8.", "1/8", "1/4.", "1/4", "1/2.", "1/2", "1/1"]
-    },
     feedback: {
       value: 0.5,
       deviceParameter: "feedback.value",
@@ -330,7 +324,13 @@ const parameters: JamFMParameters = {
         displayValueMultiplier: 100,
         displayValueUnit: "%"
       }
-    }
+    },
+    time: {
+      value: "8n.",
+      deviceParameter: "delayTime.value",
+      options: ["16n.", "16n", "8n.", "8n", "4n.", "4n", "2n.", "2n", "1n"],
+      optionNames: ["1/16.", "1/16", "1/8.", "1/8", "1/4.", "1/4", "1/2.", "1/2", "1/1"]
+    },
   },
 
   reverb: {
