@@ -236,7 +236,7 @@ const parameters: Jam303Parameters = {
       }
     },
     envMod: {
-      value: 0.6,
+      value: 0,
       deviceParameter: "envMod",
       midiControlMapping: 1,
       range: {
@@ -280,10 +280,10 @@ const parameters: Jam303Parameters = {
   cutoffLfo: {
     amount: {
       value: 0,
-      deviceParameter: "amplitude.value",
+      deviceParameter: "amount",
       range: {
         min: 0,
-        max: 4
+        max: 1
       }
     },
     phase: {
@@ -306,7 +306,7 @@ const parameters: Jam303Parameters = {
   resonanceLfo: {
     amount: {
       value: 0,
-      deviceParameter: "amplitude.value",
+      deviceParameter: "amount",
       range: {
         min: 0,
         max: 1
@@ -450,22 +450,39 @@ export class Jam303AudioGraph extends AudioGraphBase {
       this.params.tb303.cutoff.range.min,
       this.params.tb303.cutoff.range.max
     );
+    this.cutoffLfo.amplitude.value = 0;
     this.cutoffLfo.phase = this.params.cutoffLfo.phase.value;
     this.cutoffLfo.connect(this.filter.frequency);
     this.cutoffLfo.start();
     this.devices.modules.cutoffLfo = this.cutoffLfo;
-
+    Object.defineProperty(this.cutoffLfo, "amount", {
+      get: () => this.cutoffLfo.amplitude.value,
+      set: (val: number) => {
+        this.cutoffLfo.amplitude.value = val;
+      }
+    });
+    
     // Resonance LFO
     this.resonanceLfo = new Tone.LFO(
       this.params.resonanceLfo.rate.value,
       this.params.tb303.resonance.range.min,
       this.params.tb303.resonance.range.max
     );
+    this.resonanceLfo.amplitude.value = 0;
     this.resonanceLfo.phase = this.params.resonanceLfo.phase.value;
-    this.resonanceLfo.connect(this.tb303.filter.Q);
     this.resonanceLfo.start();
     this.devices.modules.resonanceLfo = this.resonanceLfo;
 
+    Object.defineProperty(this.resonanceLfo, "amount", {
+      get: () => this.resonanceLfo.amplitude.value,
+      set: (val: number) => {
+        if (this.resonanceLfo.amplitude.value == 0 && val > 0)
+          this.resonanceLfo.connect(this.tb303.filter.Q);
+        else if (this.resonanceLfo.amplitude.value > 0 && val == 0)
+          this.resonanceLfo.disconnect(this.tb303.filter.Q);
+        this.resonanceLfo.amplitude.value = val;
+      }
+    });
     // Chain 303 Audio Routing
     this.tb303.chain(this.filter, this.distortion, this.delay, this.groupBus);
   }
