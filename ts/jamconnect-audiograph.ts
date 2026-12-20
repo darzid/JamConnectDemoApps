@@ -69,6 +69,7 @@ export class AudioGraphBase {
     
     this.masterLimiter = new Tone.Limiter(limiterThreshold);
     this.masterCompressor.connect(this.masterLimiter);
+    this.devices.effects.compressor = this.masterCompressor;
     
     let makeupGainLevel = limiterThreshold != 0 ? -limiterThreshold : 1;
     this.makeupGain = new Tone.Gain(makeupGainLevel);

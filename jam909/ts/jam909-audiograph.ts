@@ -113,6 +113,25 @@ const parameters: Jam909Parameters = {
       }
     }
   },
+  compressor: {
+    threshold: {
+      value: "0",
+      deviceParameter: "threshold.value",
+      range: {
+        min: -90,
+        max: 0,
+        displayValueUnit: "db"
+      }
+    },
+    ratio: {
+      value: 1,
+      deviceParameter: "ratio.value",
+      range: {
+        min: 1,
+        max: 20
+      }
+    }
+  },
   BD: {
     level: {
       value: 1,
