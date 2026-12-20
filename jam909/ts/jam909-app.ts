@@ -67,16 +67,34 @@ export class Jam909App extends JamConnectApp {
   }
 
   createKnobHtml(deviceName: string, parameterName: string): string {
-    const knobClass =
-      deviceName === "reverb"
-        ? parameterName !== "decay"
-          ? "non-mixer-knob"
+  	const mixerKnobs = {
+  		"compressor": "threshold",
+  		"reverb": "decay",
+  		"distortion": "distortion",
+  		"*": "level"
+  	};
+  	
+  	let isMixerKnob = false;
+  	if (mixerKnobs[deviceName] && mixerKnobs[deviceName] === parameterName) 
+  		isMixerKnob = true;
+  	else if (!mixerKnobs[deviceName] && mixerKnobs["*"] === parameterName)
+  	  isMixerKnob = true;
+  	
+    const knobClass = isMixerKnob ? "mixer-knob" : "non-mixer-knob";
+    
+    /*  deviceName === "compressor" ? 
+        parameterName !== "threshold"
+          ? "non-mixer-knob" 
           : "mixer-knob"
-        : deviceName === "distortion"
-          ? "mixer-knob"
-          : parameterName !== "level"
-            ? "non-mixer-knob"
-            : "mixer-knob";
+        : deviceName === "reverb"
+	        ? parameterName !== "decay"
+	          ? "non-mixer-knob"
+	          : "mixer-knob"
+	        : deviceName === "distortion"
+	          ? "mixer-knob"
+	          : parameterName !== "level"
+	            ? "non-mixer-knob"
+	            : "mixer-knob";*/
 
     return `
       <div class="device-knob ${knobClass} flex flex-col items-center gap-0.5">

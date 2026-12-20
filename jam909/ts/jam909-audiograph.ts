@@ -65,6 +65,10 @@ export interface Jam909Parameters extends AudioGraphParameters {
   distortion: {
     distortion: NumericParamDef;
   };
+  compressor: {
+    threshold: NumericParamDef;
+    ratio: NumericParamDef;
+  };
   BD: BassDrumParams;
   SD: TunedDrumParams;
   CP: DrumCommonParams;
