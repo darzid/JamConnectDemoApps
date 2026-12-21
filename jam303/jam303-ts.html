@@ -235,10 +235,21 @@
               <div id="compressor" class="rounded brushed-silver-recess border border-metal-silver-border p-gutter-md flex flex-col gap-gutter-sm">
                 <div class="rounded-sm bg-oled-surface border border-oled-outline px-gutter-sm py-gutter-xs flex items-center justify-between">
                   <span class="font-mono text-mono-sm text-oled-purple tracking-widest uppercase">Compressor</span>
+                  <canvas id="comp-reductionmeter-canvas" style="background: black; border: 2pt solid black; border-radius: 2pt; margin-left: 30px; margin-right: 10px" class="w-full h-3 block"></canvas>
                   <span class="font-mono text-[10px] text-oled-on-surface/60">FX</span>
                 </div>
-                <div id="compressor-knobs" class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs"></div>
+                <div id="compressor-knobs" class="w-full grid grid-cols-3 gap-gutter-sm pt-gutter-xs"></div>
               </div>
+              
+              <div id="limiter" class="rounded brushed-silver-recess border border-metal-silver-border p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="rounded-sm bg-oled-surface border border-oled-outline px-gutter-sm py-gutter-xs flex items-center justify-between">
+                  <span class="font-mono text-mono-sm text-oled-purple tracking-widest uppercase">Limiter</span>
+                  <canvas id="limiter-reductionmeter-canvas" style="background: black; border: 2pt solid black; border-radius: 2pt; margin-left: 30px; margin-right: 10px" class="w-full h-3 block"></canvas>
+                  <span class="font-mono text-[10px] text-oled-on-surface/60">FX</span>
+                </div>
+                <div id="limiter-knobs" class="w-full grid grid-cols-3 gap-gutter-sm pt-gutter-xs"></div>
+              </div>
+              
             </div>
 
             <div id="sound-hints" class="mt-gutter-sm text-center font-body text-body-sm text-light-on-surface/70">

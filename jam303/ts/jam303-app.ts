@@ -3,6 +3,7 @@ import { Jam303Sequencer } from "./jam303-sequencer.ts";
 import { JamConnectApp } from "../../ts/jamconnect-app.ts";
 import { AudioParameterDefinition } from "../../ts/jamconnect-audiograph.ts";
 import { SequencerStep } from "../../ts/jamconnect-sequencer.ts";
+import { ReductionMeter } from "../../ts/controls/reduction-meter.ts";
 
 declare const lucide: { createIcons(): void } | undefined;
 
@@ -17,7 +18,9 @@ export class Jam303App extends JamConnectApp {
 
     super.registerServiceWorker("/jam303/jam303-service-worker.js", "/jam303/");
     this.sequencer = new Jam303Sequencer(this.jcClient, this.audioGraph, this.themeColorName);
-
+    this.compReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.compressor, "comp-reductionmeter-canvas", { direction: "Horizontal" });
+    this.limiterReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.limiter, "limiter-reductionmeter-canvas", { direction: "Vertical" });
+    
     this.jcClient.connector.onMidiNoteOn = (appName, channel, note, velocity, time) =>
       this.onReceiveMidiNoteOn(appName, channel, note, velocity, time);
     this.jcClient.connector.onMidiControlChange = (
@@ -96,6 +99,12 @@ export class Jam303App extends JamConnectApp {
         <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
         <div id="${deviceName}.${parameterName}" class="inline-flex flex-wrap rounded-sm bg-metal-silver-dark border border-metal-silver-border p-gutter-xs gap-gutter-xs">${buttonsHtml}</div>
       </div>`;
+  }
+  
+  onAudioInitialized(): void {
+    super.onAudioInitialized();
+    this.compReductionMeter.start();
+    this.limiterReductionMeter.start();
   }
   
   jamConnectNotePlayed(
