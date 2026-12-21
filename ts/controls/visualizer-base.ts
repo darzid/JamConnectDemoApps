@@ -23,6 +23,13 @@ export class VisualizerBase {
     if (!canvas) {
       throw new Error(`No canvas element found with id "${canvasElementId}"`);
     }
+
+		let rect: DOMRect = canvas.getBoundingClientRect();
+    canvas.style.width = rect.width;
+    canvas.style.height = rect.height;
+    canvas.width = rect.width * window.devicePixelRatio;
+    canvas.height = rect.height * window.devicePixelRatio;
+
     const ctx = canvas.getContext("2d");
     if (!ctx) {
       throw new Error(`Could not obtain 2D context for canvas "${canvasElementId}"`);

@@ -114,16 +114,7 @@ interface OptionParamDef<T extends string = string> extends AudioParameterDefini
 }
 
 export interface Jam303Parameters extends AudioGraphParameters {
-  delay: {
-    rate: OptionParamDef;
-    feedback: NumericParamDef;
-    amount: NumericParamDef;
-  };
-  distortion: {
-    oversample: OptionParamDef<"none" | "2x" | "4x">;
-    drive: NumericParamDef;
-    dryWet: NumericParamDef;
-  };
+  
   tb303: {
     tune: NumericParamDef;
     cutoff: NumericParamDef;
@@ -142,6 +133,16 @@ export interface Jam303Parameters extends AudioGraphParameters {
     amount: NumericParamDef;
     phase: NumericParamDef;
     rate: OptionParamDef;
+  };
+  delay: {
+    rate: OptionParamDef;
+    feedback: NumericParamDef;
+    amount: NumericParamDef;
+  };
+  distortion: {
+    oversample: OptionParamDef<"none" | "2x" | "4x">;
+    drive: NumericParamDef;
+    dryWet: NumericParamDef;
   };
 }
 
@@ -340,12 +341,60 @@ const parameters: Jam303Parameters = {
         displayValueUnit: "db"
       }
     },
+    knee: {
+      value: 0,
+      deviceParameter: "knee.value",
+      range: {
+        min: 0,
+        max: 40
+      }
+    },
     ratio: {
       value: 1,
       deviceParameter: "ratio.value",
       range: {
         min: 1,
         max: 20
+      }
+    },
+    attack: {
+      value: 1,
+      deviceParameter: "attack.value",
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 1000,
+        displayValueUnit: "ms"
+      }
+    },
+    release: {
+      value: 1,
+      deviceParameter: "attack.value",
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 1000,
+        displayValueUnit: "ms"
+      }
+    }
+  },
+  
+  limiter: {
+    threshold: {
+      value: "-1",
+      deviceParameter: "threshold.value",
+      range: {
+        min: -10,
+        max: 0,
+        displayValueUnit: "db"
+      }
+    },
+    makeup: {
+      value: 2,
+      deviceParameter: "makeup",
+      range: {
+        min: 1,
+        max: 10
       }
     }
   },
