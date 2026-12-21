@@ -3,6 +3,7 @@ import { Jam909Sequencer } from "./jam909-sequencer.ts";
 import { JamConnectApp } from "../../ts/jamconnect-app.ts";
 import { AudioParameterDefinition } from "../../ts/jamconnect-audiograph.ts";
 import { SequencerStep } from "../../ts/jamconnect-sequencer.ts";
+import { ReductionMeter } from "../../ts/controls/reduction-meter.ts";
 
 declare const lucide: { createIcons(): void } | undefined;
 
@@ -49,6 +50,10 @@ export class Jam909App extends JamConnectApp {
       button.title = button.innerText;
     });
     this.mixerToggle?.addEventListener("click", () => this.expandCollapseAllDevices());
+    
+    this.compReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.compressor, "comp-reductionmeter-canvas", { direction: "Horizontal" });
+    this.limiterReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.limiter, "limiter-reductionmeter-canvas", { direction: "Horizontal" });
+    
   }
 
   get mixerMode(): boolean {
@@ -139,6 +144,12 @@ export class Jam909App extends JamConnectApp {
         <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>
         <div id="${deviceName}.${parameterName}" class="items-center inline-flex flex-wrap rounded-sm bg-metal-silver-dark border border-metal-silver-border p-gutter-xs gap-gutter-xs">${buttonsHtml}</div>
       </div>`;
+  }
+  
+  onAudioInitialized(): void {
+    super.onAudioInitialized();
+    this.compReductionMeter.start();
+    this.limiterReductionMeter.start();
   }
   
   expandCollapseAllDevices(): void {

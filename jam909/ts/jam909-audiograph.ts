@@ -631,14 +631,14 @@ const parameters: Jam909Parameters = {
       value: "-1",
       deviceParameter: "threshold.value",
       range: {
-        min: -10,
+        min: -30,
         max: 0,
         displayValueUnit: "db"
       }
     },
     makeup: {
       value: 2,
-      deviceParameter: "makeupGain",
+      deviceParameter: "makeup",
       range: {
         min: 1,
         max: 10

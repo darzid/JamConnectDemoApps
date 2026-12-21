@@ -384,7 +384,7 @@ const parameters: Jam303Parameters = {
       value: "-1",
       deviceParameter: "threshold.value",
       range: {
-        min: -10,
+        min: -30,
         max: 0,
         displayValueUnit: "db"
       }
