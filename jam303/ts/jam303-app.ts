@@ -19,7 +19,7 @@ export class Jam303App extends JamConnectApp {
     super.registerServiceWorker("/jam303/jam303-service-worker.js", "/jam303/");
     this.sequencer = new Jam303Sequencer(this.jcClient, this.audioGraph, this.themeColorName);
     this.compReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.compressor, "comp-reductionmeter-canvas", { direction: "Horizontal" });
-    this.limiterReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.limiter, "limiter-reductionmeter-canvas", { direction: "Vertical" });
+    this.limiterReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.limiter, "limiter-reductionmeter-canvas", { direction: "Horizontal" });
     
     this.jcClient.connector.onMidiNoteOn = (appName, channel, note, velocity, time) =>
       this.onReceiveMidiNoteOn(appName, channel, note, velocity, time);
