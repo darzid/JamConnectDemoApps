@@ -371,6 +371,7 @@ const parameters: Jam909Parameters = {
       }
     }
   },
+  
   CH: {
     level: {
       value: 1,
@@ -403,7 +404,7 @@ const parameters: Jam909Parameters = {
       value: 0.05,
       deviceParameter: "envelope.decay",
       range: {
-        min: 0.01,
+        min: 0.020,
         max: 0.2,
         displayValueMultiplier: 1000,
         displayValueUnit: "ms"
@@ -419,6 +420,7 @@ const parameters: Jam909Parameters = {
       }
     }
   },
+  
   OH: {
     level: {
       value: 1,
@@ -451,7 +453,7 @@ const parameters: Jam909Parameters = {
       value: 0.3,
       deviceParameter: "envelope.decay",
       range: {
-        min: 0.1,
+        min: 0.050,
         max: 0.4,
         displayValueMultiplier: 1000,
         displayValueUnit: "ms"
@@ -467,6 +469,7 @@ const parameters: Jam909Parameters = {
       }
     }
   },
+  
   RS: {
     level: {
       value: 1,
@@ -515,6 +518,7 @@ const parameters: Jam909Parameters = {
       }
     }
   },
+  
   RC: {
     level: {
       value: 1,
@@ -547,7 +551,7 @@ const parameters: Jam909Parameters = {
       value: 2.5,
       deviceParameter: "decay",
       range: {
-        min: 0.5,
+        min: 0.1,
         max: 4,
         displayValueMultiplier: 1000,
         displayValueUnit: "ms"
@@ -616,12 +620,40 @@ const parameters: Jam909Parameters = {
         displayValueUnit: "db"
       }
     },
+    knee: {
+      value: 0,
+      deviceParameter: "knee.value",
+      range: {
+        min: 0,
+        max: 40
+      }
+    },
     ratio: {
       value: 1,
       deviceParameter: "ratio.value",
       range: {
         min: 1,
         max: 20
+      }
+    },
+    attack: {
+      value: 1,
+      deviceParameter: "attack.value",
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 1000,
+        displayValueUnit: "ms"
+      }
+    },
+    release: {
+      value: 1,
+      deviceParameter: "attack.value",
+      range: {
+        min: 0,
+        max: 1,
+        displayValueMultiplier: 1000,
+        displayValueUnit: "ms"
       }
     }
   },
