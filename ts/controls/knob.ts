@@ -24,20 +24,26 @@ export class Knob {
     const el = document.getElementById(id);
     if (!el) throw new Error("No knob found for parameter " + id);
     this.knob = el;
+    
+    
     this.onChange = onChange;
     this.min = min;
     this.max = max;
     this.range = Math.abs(max - min);
-
+    let disableOnDoubleClick: boolean = (el.classList.contains("can-disable"));
+    this._disableOnDoubleClick = disableOnDoubleClick;
+    this._notDisabledValue = defaultValue;
     this.isDragging = false;
     this.activePointerId = null;
     this.startY = 0;
+    
+    this._isDisabled = false;
 
     this._boundPointerMove = (e: PointerEvent) => this.onPointerMove(e);
     this._boundPointerUp = (e: PointerEvent) => this.onPointerUp(e);
 
     this.knob.addEventListener("pointerdown", (e: PointerEvent) => this.onPointerDown(e));
-
+    this.knob.addEventListener("dblclick", (e: MouseEvent) => this.onDblClick(e));
     this.value = defaultValue;
   }
 
@@ -61,12 +67,28 @@ export class Knob {
     return -135 + this.normalizedValue * 270;
   }
 
+  get isDisabled(): boolean { return this._isDisabled; }
+  set isDisabled(disabled: boolean) {
+    if (disabled == this._isDisabled) return;
+    console.log("toggle isDisabled to " + disabled)
+    if (disabled) {
+      this._notDisabledValue = this.value;
+      this.value = this.min;
+    }
+    else
+      this.value = this._notDisabledValue;
+      
+    this._isDisabled = disabled;
+  }
+  
   updateRotation(): void {
     this.knob.style.transform = `rotate(${this.angle}deg)`;
   }
 
   onPointerDown(e: PointerEvent): void {
     if (this.activePointerId !== null) return;
+    if (this.isDisabled) return;
+    
     this.isDragging = true;
     this.activePointerId = e.pointerId;
     this.startY = e.clientY;
@@ -101,5 +123,11 @@ export class Knob {
 
     document.removeEventListener("pointermove", this._boundPointerMove);
     document.removeEventListener("pointerup", this._boundPointerUp);
+  }
+  
+  onDblClick(e: MouseEvent): void {
+    this.isDisabled = !this.isDisabled;
+    this.knob.classList.toggle("disabled", this.isDisabled);
+    this.knob.parentElement.style.opacity = this.isDisabled ? 0.5 : 1;
   }
 }

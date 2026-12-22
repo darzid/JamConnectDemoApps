@@ -86,8 +86,9 @@ export class Jam909App extends JamConnectApp {
   	else if (!mixerKnobs[deviceName] && mixerKnobs["*"] === parameterName)
   	  isMixerKnob = true;
   	
-    const knobClass = isMixerKnob ? "mixer-knob" : "non-mixer-knob";
-    
+    let knobClass = isMixerKnob ? "mixer-knob" : "non-mixer-knob";
+    if (parameterName === "level")
+    	knobClass += " can-disable";
 
     return `
       <div class="device-knob ${knobClass} flex flex-col items-center gap-0.5">
