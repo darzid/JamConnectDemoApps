@@ -35,6 +35,13 @@ body { font-family: 'Share Tech Mono', monospace; }
   box-shadow: 0 0 5px #38bdf8;
 }
 
+.knob-dial.disabled {
+  background: #303030;
+  span {
+    background: gray;
+  }
+}
+
 /* Metallic Buttons */
 .synth-btn {
 	background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 100%);
