@@ -146,6 +146,11 @@ export interface Jam303Parameters extends AudioGraphParameters {
   };
 }
 
+const lfoRates = {
+	options: ["16t", "16n", "16n.", "8t", "8n", "8n.", "4t", "4n", "4n.", "2t", "2n", "2n.", "1m", "2m", "3m", "4m"],
+	optionNames: ["1/16t", "1/16", "1/16.", "1/8t", "1/8", "1/8.", "1/4t", "1/4", "1/4.", "1/2t", "1/2", "1/2.", "1/1", "2/1", "3/1", "4/1"]
+}
+
 const parameters: Jam303Parameters = {
 
   tb303: {
@@ -241,8 +246,8 @@ const parameters: Jam303Parameters = {
     rate: {
       value: "0:1:0",
       deviceParameter: "frequency.value",
-      options: ["4t", "4n", "4n.", "2t", "2n", "2n.", "0:1:0", "0:2:0", "0:3:0", "1:0:0"],
-      optionNames: ["1/4t", "1/4", "1/4.", "1/2t", "1/2", "1/2.", "1/1", "2/1", "3/1", "4/1"]
+      options: lfoRates.options,
+      optionNames: lfoRates.optionNames
     }
   },
 
@@ -267,8 +272,8 @@ const parameters: Jam303Parameters = {
     rate: {
       value: "0:1:0",
       deviceParameter: "frequency.value",
-      options: ["4t", "4n", "4n.", "2t", "2n", "2n.", "0:1:0", "0:2:0", "0:3:0", "1:0:0"],
-      optionNames: ["1/4d", "1/4", "1/4t", "1/2t", "1/2", "1/2.", "1/1", "2/1", "3/1", "4/1"]
+      options: lfoRates.options,
+      optionNames: lfoRates.optionNames
     }
   },
   
