@@ -84,11 +84,13 @@ export class JamConnectApp {
   displayStep: HTMLElement | null;
   jamBadge: HTMLElement | null;
 
-  midiSelect: HTMLSelectElement | null;
+  midiInputSelect: HTMLSelectElement | null;
+  midiOutputSelect: HTMLSelectElement | null;
   midiDot: HTMLElement | null;
 
   tabControl: TabControl;
   activeMidiInput: MIDIInput | null;
+  activeMidiOutput: MIDIOutput | null;
   visualizer: Visualizer;
   vuMeter: LevelMeter;
   jcClient: JamConnectClient;
@@ -129,12 +131,14 @@ export class JamConnectApp {
 
     this.jamBadge = document.getElementById("jam-badge");
 
-    this.midiSelect = document.getElementById("midi-input-select") as HTMLSelectElement | null;
+    this.midiInputSelect = document.getElementById("midi-input-select") as HTMLSelectElement | null;
+    this.midiOutputSelect = document.getElementById("midi-output-select") as HTMLSelectElement | null;
     this.midiDot = document.getElementById("midi-dot");
 
     this.tabControl = new TabControl();
 
     this.activeMidiInput = null;
+    this.activeMidiOutput = null
     this.visualizer = new Visualizer(this.audioGraph.output, "visualizer-canvas", {
       strokeColor: options.visualizerStrokeColor || "#22c55e",
       bgColor: options.visualizerBackgroundColor || "#091209"
@@ -697,10 +701,10 @@ export class JamConnectApp {
     try {
       const midiAccess = await navigator.requestMIDIAccess();
       const updateDevices = (): void => {
-        if (!this.midiSelect) return;
+        if (!this.midiInputSelect) return;
 
         const inputs = Array.from(midiAccess.inputs.values());
-        this.midiSelect.innerHTML =
+        this.midiInputSelect.innerHTML =
           inputs.length === 0
             ? '<option value="">No MIDI Device</option>'
             : inputs
@@ -720,13 +724,29 @@ export class JamConnectApp {
           if (this.midiDot) this.midiDot.className = "w-2 h-2 rounded-full bg-slate-500";
           this.activeMidiInput = null;
         }
+        
+        const outputs = Array.from(midiAccess.outputs.values());
+        this.midiOutSelect.innerHTML =
+          outputs.length === 0
+            ? '<option value="">No MIDI Device</option>'
+            : outputs
+                .map((outp) => `<option value="${outp.id}">${outp.name || "MIDI Output"}</option>`)
+                .join("");
+
+        if (outputs.length > 0) {
+          if (!this.activeMidiOutput) {
+            this.activeMidiOutput = outputs[0];
+          }
+        } else {
+          this.activeMidiOutput= null;
+        }
       };
 
-      if (this.midiSelect) {
-        this.midiSelect.addEventListener("change", () => {
+      if (this.midiInputSelect) {
+        this.midiInputSelect.addEventListener("change", () => {
           if (this.activeMidiInput) this.activeMidiInput.onmidimessage = null;
 
-          this.activeMidiInput = midiAccess.inputs.get(this.midiSelect!.value) || null;
+          this.activeMidiInput = midiAccess.inputs.get(this.midiInputSelect!.value) || null;
           if (this.activeMidiInput) {
             this.activeMidiInput.onmidimessage = async (event: MIDIMessageEvent) =>
               await this.handleHardwareMidiMessage(event);
@@ -734,6 +754,11 @@ export class JamConnectApp {
         });
       }
 
+      if (this.midiOutputSelect) {
+        this.midiOutputSelect.addEventListener("change", () => {
+          this.activeMidiOutput = midiAccess.outputs.get(this.midiOutputSelect!.value) || null;
+        });
+      }
       midiAccess.onstatechange = updateDevices;
       updateDevices();
     } catch (err) {
@@ -802,11 +827,19 @@ export class JamConnectApp {
     await this.audioGraph.initializeAudio();
     if (!this.audioGraph.start()) return;
     await this.jcClient.startTransport();
+    if (this.activeMidiOutput) {
+      const startMessage = [0xFA]; 
+      this.activeMidiOutput.send(startMessage);
+    }
   }
   
   async stopTransport(): void {
     await this.jcClient.stopTransport();
     this.audioGraph.stop();
+    if (this.activeMidiOutput) {
+      const stopMessage = [0xFC]; 
+      this.activeMidiOutput.send(stopMessage);
+    }
   }
   
   //// ------------------------

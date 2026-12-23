@@ -372,6 +372,16 @@
                 </select>
               </label>
 
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="flex items-center gap-2 font-label text-label-sm uppercase tracking-wider text-light-on-surface">
+                  <span id="midi-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                  MIDI OUTPUT
+                </span>
+                <select id="midi-output-select" class="w-full rounded bg-oled-surface text-oled-green border border-oled-outline px-gutter-md py-gutter-sm font-mono text-mono-md">
+                  <option value="">No MIDI Device</option>
+                </select>
+              </label>
+              
               <!-- WebRTC Signaling Session & QR / Link Container -->
               <div id="jamconnect" class="w-full rounded bg-oled-surface text-oled-on-surface border border-oled-outline p-gutter-sm oled-bezel"></div>
 
