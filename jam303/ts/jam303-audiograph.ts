@@ -5,400 +5,9 @@ import {
   AudioParameterDefinition
 } from "../../ts/jamconnect-audiograph.ts";
 
-interface ToneParamLike {
-  value: number | string;
-  setValueAtTime?(value: number, time: number): void;
-}
-
-interface ToneEnvelopeLike {
-  attack: number;
-  decay: number;
-  sustain: number;
-  release: number;
-}
-
-interface ToneFilterEnvelopeLike extends ToneEnvelopeLike {
-  baseFrequency: number;
-  octaves: number;
-  exponent: number;
-}
-
-interface ToneChainableNode extends AudioDeviceLike {
-  chain(...nodes: unknown[]): this;
-}
-
-export interface TonePingPongDelayLike extends AudioDeviceLike {
-  delayTime: ToneParamLike;
-  feedback: ToneParamLike;
-  wet: ToneParamLike;
-}
-
-export interface ToneDistortionLike extends AudioDeviceLike {
-  oversample: "none" | "2x" | "4x";
-  distortion: number;
-  wet: ToneParamLike;
-}
-
-export interface ToneFilterLike extends AudioDeviceLike {
-  frequency: ToneParamLike;
-  Q: ToneParamLike;
-}
-
-export interface ToneLFOLike extends AudioDeviceLike {
-  phase: number;
-  frequency: ToneParamLike;
-  amplitude: ToneParamLike;
-  start(time?: number | string): this;
-  stop(time?: number | string): this;
-}
-
-export interface TB303SynthLike extends ToneChainableNode {
-  oscillator: { type: string; detune: ToneParamLike };
-  envelope: ToneEnvelopeLike;
-  filter: ToneFilterLike;
-  filterEnvelope: ToneFilterEnvelopeLike;
-  volume: { value: number; setValueAtTime(value: number, time: number): void };
-  portamento: number;
-  _accent: number;
-  _envMod: number;
-  decay: number;
-  envMod: number;
-  accent: number;
-  drive: number;
-  triggerAttackRelease(
-    note: string | number,
-    duration: string | number,
-    time?: number,
-    velocity?: number
-  ): void;
-  triggerAttack(note: string | number, time?: number, velocity?: number): void;
-  triggerRelease(time?: number): void;
-}
-
-declare global {
-  interface ToneGlobal {
-    PingPongDelay: new (options?: {
-      delayTime?: string | number;
-      feedback?: number;
-      wet?: number;
-    }) => TonePingPongDelayLike;
-    Distortion: new (options?: {
-      oversample?: "none" | "2x" | "4x";
-      distortion?: number;
-      wet?: number;
-    }) => ToneDistortionLike;
-    MonoSynth: new (options?: Record<string, unknown>) => TB303SynthLike;
-    Filter: new (options?: Record<string, unknown>) => ToneFilterLike;
-    LFO: new (
-      frequency?: string | number,
-      min?: number,
-      max?: number
-    ) => ToneLFOLike;
-  }
-}
-
-interface NumericParamDef extends AudioParameterDefinition {
-  value: number;
-  range: {
-    min: number;
-    max: number;
-    displayValueMultiplier?: number;
-    displayValueUnit?: string;
-  };
-}
-
-interface OptionParamDef<T extends string = string> extends AudioParameterDefinition {
-  value: T;
-  options: T[];
-  optionNames: string[];
-}
-
-export interface Jam303Parameters extends AudioGraphParameters {
-  
-  tb303: {
-    tune: NumericParamDef;
-    cutoff: NumericParamDef;
-    resonance: NumericParamDef;
-    envMod: NumericParamDef;
-    decay: NumericParamDef;
-    accent: NumericParamDef;
-    waveform: OptionParamDef<"sawtooth" | "square">;
-  };
-  cutoffLfo: {
-    amount: NumericParamDef;
-    phase: NumericParamDef;
-    rate: OptionParamDef;
-  };
-  resonanceLfo: {
-    amount: NumericParamDef;
-    phase: NumericParamDef;
-    rate: OptionParamDef;
-  };
-  delay: {
-    rate: OptionParamDef;
-    feedback: NumericParamDef;
-    amount: NumericParamDef;
-  };
-  distortion: {
-    oversample: OptionParamDef<"none" | "2x" | "4x">;
-    drive: NumericParamDef;
-    dryWet: NumericParamDef;
-  };
-}
-
-const parameters: Jam303Parameters = {
-
-  tb303: {
-    tune: {
-      value: 0,
-      deviceParameter: "oscillator.detune.value",
-      midiControlMapping: 94,
-      range: {
-        min: -1200,
-        max: 1200,
-        displayValueUnit: "ct"
-      }
-    },
-    cutoff: {
-      value: 400,
-      deviceParameter: "filterEnvelope.baseFrequency",
-      midiControlMapping: 74,
-      range: {
-        min: 100,
-        max: 8000,
-        displayValueUnit: "Hz"
-      }
-    },
-    resonance: {
-      value: 7,
-      deviceParameter: "filter.Q.value",
-      midiControlMapping: 71,
-      range: {
-        min: 1,
-        max: 20
-      }
-    },
-    envMod: {
-      value: 0,
-      deviceParameter: "envMod",
-      midiControlMapping: 1,
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    },
-    decay: {
-      value: 0.3,
-      deviceParameter: "decay",
-      midiControlMapping: 80,
-      range: {
-        min: 0.1,
-        max: 1.2,
-        displayValueMultiplier: 1000,
-        displayValueUnit: "ms"
-      }
-    },
-    accent: {
-      value: 0.8,
-      deviceParameter: "accent",
-      midiControlMapping: 11,
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    },
-    waveform: {
-      value: "sawtooth",
-      deviceParameter: "oscillator.type",
-      midiControlMapping: 83,
-      options: ["sawtooth", "square"],
-      optionNames: ["sawtooth", "square"]
-    }
-  },
-
-  cutoffLfo: {
-    amount: {
-      value: 0,
-      deviceParameter: "amount",
-      range: {
-        min: 0,
-        max: 1
-      }
-    },
-    phase: {
-      value: 0,
-      deviceParameter: "phase",
-      range: {
-        min: 0,
-        max: 360,
-        displayValueUnit: "deg"
-      }
-    },
-    rate: {
-      value: "0:1:0",
-      deviceParameter: "frequency.value",
-      options: ["4t", "4n", "4n.", "2t", "2n", "2n.", "0:1:0", "0:2:0", "0:3:0", "1:0:0"],
-      optionNames: ["1/4t", "1/4", "1/4.", "1/2t", "1/2", "1/2.", "1/1", "2/1", "3/1", "4/1"]
-    }
-  },
-
-  resonanceLfo: {
-    amount: {
-      value: 0,
-      deviceParameter: "amount",
-      range: {
-        min: 0,
-        max: 1
-      }
-    },
-    phase: {
-      value: 0,
-      deviceParameter: "phase",
-      range: {
-        min: 0,
-        max: 360,
-        displayValueUnit: "deg"
-      }
-    },
-    rate: {
-      value: "0:1:0",
-      deviceParameter: "frequency.value",
-      options: ["4t", "4n", "4n.", "2t", "2n", "2n.", "0:1:0", "0:2:0", "0:3:0", "1:0:0"],
-      optionNames: ["1/4d", "1/4", "1/4t", "1/2t", "1/2", "1/2.", "1/1", "2/1", "3/1", "4/1"]
-    }
-  },
-  
-  delay: {
-    rate: {
-      value: "8n.",
-      deviceParameter: "delayTime.value",
-      options: ["16n.", "16n", "8n.", "8n", "4n.", "4n", "2n", "1n"],
-      optionNames: ["1/16.", "1/16", "1/8.", "1/8", "1/4.", "1/4", "1/2", "1/1"]
-    },
-    feedback: {
-      value: 0.3,
-      deviceParameter: "feedback.value",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    },
-    amount: {
-      value: 0.25,
-      deviceParameter: "wet.value",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    }
-  },
-
-  distortion: {
-    oversample: {
-      value: "none",
-      deviceParameter: "oversample",
-      options: ["none", "2x", "4x"],
-      optionNames: ["none", "2x", "4x"]
-    },
-    drive: {
-      value: 0.35,
-      deviceParameter: "distortion",
-      midiControlMapping: 77,
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    },
-    dryWet: {
-      value: 0.6,
-      deviceParameter: "wet.value",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 100,
-        displayValueUnit: "%"
-      }
-    }
-  },
-  
-  compressor: {
-    threshold: {
-      value: "0",
-      deviceParameter: "threshold.value",
-      range: {
-        min: -90,
-        max: 0,
-        displayValueUnit: "db"
-      }
-    },
-    knee: {
-      value: 0,
-      deviceParameter: "knee.value",
-      range: {
-        min: 0,
-        max: 40
-      }
-    },
-    ratio: {
-      value: 1,
-      deviceParameter: "ratio.value",
-      range: {
-        min: 1,
-        max: 20
-      }
-    },
-    attack: {
-      value: 1,
-      deviceParameter: "attack.value",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 1000,
-        displayValueUnit: "ms"
-      }
-    },
-    release: {
-      value: 1,
-      deviceParameter: "attack.value",
-      range: {
-        min: 0,
-        max: 1,
-        displayValueMultiplier: 1000,
-        displayValueUnit: "ms"
-      }
-    }
-  },
-  
-  limiter: {
-    threshold: {
-      value: "-1",
-      deviceParameter: "threshold.value",
-      range: {
-        min: -30,
-        max: 0,
-        displayValueUnit: "db"
-      }
-    },
-    makeup: {
-      value: 2,
-      deviceParameter: "makeup",
-      range: {
-        min: 1,
-        max: 10
-      }
-    }
-  },
-};
+import {
+  parameters
+} from "./jam303-audiograph-params.ts";
 
 export class Jam303AudioGraph extends AudioGraphBase {
   declare params: Jam303Parameters;
@@ -412,7 +21,7 @@ export class Jam303AudioGraph extends AudioGraphBase {
 
   constructor() {
     super(parameters);
-
+    
     // Ping Pong Delay Unit
     this.delay = new Tone.PingPongDelay({
       delayTime: this.params.delay.rate.value,
@@ -491,52 +100,83 @@ export class Jam303AudioGraph extends AudioGraphBase {
     });
 
     // Modulated Filter + LFOs
-    this.filter = new Tone.Filter();
-    this.devices.modules.filter = this.filter;
+    this.devices.modules.filter = new Tone.Filter();
 
     // Cutoff LFO
-    this.cutoffLfo = new Tone.LFO(
+    this.devices.modules.cutoffLfo = new Tone.LFO(
       this.params.cutoffLfo.rate.value,
       this.params.tb303.cutoff.range.min,
       this.params.tb303.cutoff.range.max
     );
-    this.cutoffLfo.amplitude.value = 0;
-    this.cutoffLfo.phase = this.params.cutoffLfo.phase.value;
-    this.cutoffLfo.connect(this.filter.frequency);
-    this.cutoffLfo.start();
-    this.devices.modules.cutoffLfo = this.cutoffLfo;
-    Object.defineProperty(this.cutoffLfo, "amount", {
-      get: () => this.cutoffLfo.amplitude.value,
-      set: (val: number) => {
-        this.cutoffLfo.amplitude.value = val;
-      }
-    });
     
+    Object.defineProperty(this.devices.modules.cutoffLfo, "amount", {
+      get: () => this.devices.modules.cutoffLfo.amplitude.value,
+      set: (val: number) => {
+        this.devices.modules.cutoffLfo.amplitude.value = val;
+      }
+    });  
+    
+    this.devices.modules.cutoffLfo.amount = 0;
+    this.devices.modules.cutoffLfo.phase = this.params.cutoffLfo.phase.value;
+    this.devices.modules.cutoffLfo.connect(this.devices.modules.filter.frequency);
+  
     // Resonance LFO
-    this.resonanceLfo = new Tone.LFO(
+    this.devices.modules.resonanceLfo = new Tone.LFO(
       this.params.resonanceLfo.rate.value,
       this.params.tb303.resonance.range.min,
       this.params.tb303.resonance.range.max
     );
-    this.resonanceLfo.amplitude.value = 0;
-    this.resonanceLfo.phase = this.params.resonanceLfo.phase.value;
-    this.resonanceLfo.start();
-    this.devices.modules.resonanceLfo = this.resonanceLfo;
-
-    Object.defineProperty(this.resonanceLfo, "amount", {
-      get: () => this.resonanceLfo.amplitude.value,
+    
+    Object.defineProperty(this.devices.modules.resonanceLfo, "amount", {
+      get: () => this.devices.modules.resonanceLfo.amplitude.value,
       set: (val: number) => {
-        if (this.resonanceLfo.amplitude.value == 0 && val > 0)
-          this.resonanceLfo.connect(this.tb303.filter.Q);
-        else if (this.resonanceLfo.amplitude.value > 0 && val == 0)
-          this.resonanceLfo.disconnect(this.tb303.filter.Q);
-        this.resonanceLfo.amplitude.value = val;
+        if (this.devices.modules.resonanceLfo.amplitude.value == 0 && val > 0)
+          this.devices.modules.resonanceLfo.connect(this.devices.instruments.tb303.filter.Q);
+        else if (this.devices.modules.resonanceLfo.amplitude.value > 0 && val == 0)
+          this.devices.modules.resonanceLfo.disconnect(this.devices.instruments.tb303.filter.Q);
+        this.devices.modules.resonanceLfo.amplitude.value = val;
       }
     });
+    
+    this.devices.modules.resonanceLfo.amount = 0;
+    this.devices.modules.resonanceLfo.phase = this.params.resonanceLfo.phase.value;
+  
     // Chain 303 Audio Routing
-    this.tb303.chain(this.filter, this.distortion, this.delay, this.groupBus);
+    this.devices.instruments.tb303.chain(this.devices.modules.filter, this.distortion, this.delay, this.groupBus);
   }
 
+  start(): boolean {
+    if (!super.start()) return false;
+  
+  //  this.devices.modules.cutoffLfo.phase = this.params.cutoffLfo.phase.value;
+  //  this.devices.modules.cutoffLfo.amount = this.devices.modules.cutoffLfo.amount;
+    //this.tb303.filterEnvelope.baseFrequency = this.params.tb303.cutoff.value;
+  
+    this.devices.modules.cutoffLfo.sync();
+    this.devices.modules.cutoffLfo.start(0);
+    
+    //this.devices.modules.resonanceLfo.phase = this.params.resonanceLfo.phase.value;
+   // this.devices.modules.resonanceLfo.amount = this.devices.modules.resonanceLfo.amount;
+    //this.devices.instruments.tb303.filter.Q.value = this.params.tb303.resonance.value,
+    
+    this.devices.modules.resonanceLfo.sync();
+    this.devices.modules.resonanceLfo.start(0);
+
+    return true;
+  }
+
+  stop(): boolean {
+    if (!super.stop()) return false;
+    
+    this.devices.modules.cutoffLfo.stop();
+    this.devices.modules.cutoffLfo.unsync();
+    
+    this.devices.modules.resonanceLfo.stop();
+    this.devices.modules.resonanceLfo.unsync();
+    
+    return true;
+  }
+  
   play303StepNote(
     noteFreq: string | number,
     accent: boolean,

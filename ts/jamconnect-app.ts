@@ -747,7 +747,13 @@ export class JamConnectApp {
     const command = status & 0xf0;
 
     // Note On (0x90) with velocity > 0
-    if (command === 0x90 && data2 > 0) {
+    if (command === 0xFA) {
+      await this.startTransport();
+    }
+    else if (command === 0xFC) {
+      await this.stopTransport();
+    }
+    else if (command === 0x90 && data2 > 0) {
       await this.audioGraph.initializeAudio();
       const noteName = this.midiNoteToName(data1);
       const velocity = data2 / 127;
@@ -788,37 +794,33 @@ export class JamConnectApp {
     _time: number
   ): void {}
 
+  async startTransport(): void {
+    await this.audioGraph.initializeAudio();
+    if (!this.audioGraph.start()) return;
+    await this.jcClient.startTransport();
+  }
+  
+  async stopTransport(): void {
+    await this.jcClient.stopTransport();
+    this.audioGraph.stop();
+  }
+  
   //// ------------------------
   //// MAIN APP RUN METHOD
   //// ------------------------
   async run(): Promise<void> {
-  	console.log("run", this.playBtn)
-  	this.playBtn.addEventListener("click", async () => {
-    	console.log("playBtn click")
-      await this.audioGraph.initializeAudio();
-      await this.jcClient.startTransport();
-      
-    });
-    try {
-      
-    
     this.setupParameterControls();
     console.log("params done")
     this.tabControl.render();
 
     await this.initWebMidi();
-    }
-    catch (error: any) {
-      console.error(error);
-    }
+
     this.playBtn.addEventListener("click", async () => {
-    	console.log("playBtn click")
-      await this.audioGraph.initializeAudio();
-      await this.jcClient.startTransport();
+      await this.startTransport();
     });
 
     this.stopBtn?.addEventListener("click", async () => {
-      await this.jcClient.stopTransport();
+      await this.stopTransport();
     });
 
     if (this.stopBtn) {

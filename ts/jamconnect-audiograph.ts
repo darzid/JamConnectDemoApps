@@ -91,6 +91,8 @@ export class AudioGraphBase {
     this.makeupGain.connect(this.masterLevel);
 
     console.log("groupbus outputs", this.groupBus.numberOfOutputs);
+    
+    this.isPlaying = false;
   }
 
   get volume(): number {
@@ -122,6 +124,18 @@ export class AudioGraphBase {
     }
   }
 
+  start(): boolean {
+    if (this.isPlaying) return false;
+    this.isPlaying = true;
+    return true;
+  }
+  
+  stop(): boolean {
+    if (!this.isPlaying) return false;
+    this.isPlaying = false;
+    return true;
+  };
+  
   getDeviceByName(name: string): AudioDeviceLike {
     let device = this.devices.instruments[name];
     if (device) return device;
