@@ -3,6 +3,8 @@ import { Visualizer } from "./controls/visualizer.js";
 import { LevelMeter } from "./controls/level-meter.js";
 import { TabControl } from "./controls/tabcontrol.js";
 
+const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
 export class JamConnectApp {
   ccMap = {};
   
