@@ -85,8 +85,9 @@ export class JamConnectApp {
   jamBadge: HTMLElement | null;
 
   midiInputSelect: HTMLSelectElement | null;
+  midiInputDot: HTMLElement | null;
   midiOutputSelect: HTMLSelectElement | null;
-  midiDot: HTMLElement | null;
+  midiOutputDot: HTMLElement | null;
 
   tabControl: TabControl;
   activeMidiInput: MIDIInput | null;
@@ -133,7 +134,7 @@ export class JamConnectApp {
 
     this.midiInputSelect = document.getElementById("midi-input-select") as HTMLSelectElement | null;
     this.midiOutputSelect = document.getElementById("midi-output-select") as HTMLSelectElement | null;
-    this.midiDot = document.getElementById("midi-dot");
+    this.midiInputDot = document.getElementById("midi-dot");
 
     this.tabControl = new TabControl();
 
@@ -712,8 +713,8 @@ export class JamConnectApp {
                 .join("");
 
         if (inputs.length > 0) {
-          if (this.midiDot) {
-            this.midiDot.className = `w-2 h-2 rounded-full bg-${this.themeColorName}-400 shadow-sm shadow-${this.themeColorName}-400`;
+          if (this.midiInputDot) {
+            this.midiInputDot.className = `w-2 h-2 rounded-full bg-${this.themeColorName}-400 shadow-sm shadow-${this.themeColorName}-400`;
           }
           if (!this.activeMidiInput) {
             this.activeMidiInput = inputs[0];
@@ -721,7 +722,7 @@ export class JamConnectApp {
               await this.handleHardwareMidiMessage(event);
           }
         } else {
-          if (this.midiDot) this.midiDot.className = "w-2 h-2 rounded-full bg-slate-500";
+          if (this.midiInputDot) this.midiInputDot.className = "w-2 h-2 rounded-full bg-slate-500";
           this.activeMidiInput = null;
         }
         
@@ -734,10 +735,15 @@ export class JamConnectApp {
                 .join("");
 
         if (outputs.length > 0) {
+          if (this.midiOutputDot) {
+            this.midiOutputDot.className = `w-2 h-2 rounded-full bg-${this.themeColorName}-400 shadow-sm shadow-${this.themeColorName}-400`;
+          }
           if (!this.activeMidiOutput) {
             this.activeMidiOutput = outputs[0];
+            this.activeMidiOutput.sendClock();
           }
         } else {
+          if (this.midiOutputDot) this.midiInputDot.className = "w-2 h-2 rounded-full bg-slate-500";
           this.activeMidiOutput= null;
         }
       };
@@ -757,6 +763,7 @@ export class JamConnectApp {
       if (this.midiOutputSelect) {
         this.midiOutputSelect.addEventListener("change", () => {
           this.activeMidiOutput = midiAccess.outputs.get(this.midiOutputSelect!.value) || null;
+          this.activeMidiOutput.sendClock();
         });
       }
       midiAccess.onstatechange = updateDevices;
@@ -828,9 +835,7 @@ export class JamConnectApp {
     if (!this.audioGraph.start()) return;
     await this.jcClient.startTransport();
     if (this.activeMidiOutput) {
-      const startMessage = [0xFA]; 
-      this.activeMidiOutput.sendClock();
-      this.activeMidiOutput.send(startMessage);
+      this.activeMidiOutput.sendStart();
     }
   }
   
@@ -838,8 +843,7 @@ export class JamConnectApp {
     await this.jcClient.stopTransport();
     this.audioGraph.stop();
     if (this.activeMidiOutput) {
-      const stopMessage = [0xFC]; 
-      this.activeMidiOutput.send(stopMessage);
+      this.activeMidiOutput.sendStop();
     }
   }
   

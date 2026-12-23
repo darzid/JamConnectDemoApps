@@ -13,7 +13,7 @@
     if (location.origin !== "file://") {
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker
-          .register("./jam909/jam909-service-worker.js", { scope: "/jam909/" })
+          .register("./jam303/jam303-service-worker.js", { scope: "/jam303/" })
           .then((registration) => {
             // registration worked
             console.log("Registration succeeded.");
