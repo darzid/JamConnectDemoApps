@@ -126,6 +126,7 @@ export class Knob {
   }
   
   onDblClick(e: MouseEvent): void {
+    if (!this._disableOnDoubleClick) return;
     this.isDisabled = !this.isDisabled;
     this.knob.classList.toggle("disabled", this.isDisabled);
     this.knob.parentElement.style.opacity = this.isDisabled ? 0.5 : 1;
