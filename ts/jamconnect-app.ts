@@ -744,16 +744,20 @@ export class JamConnectApp {
   async handleHardwareMidiMessage(event: MIDIMessageEvent): Promise<void> {
     if (!event.data || event.data.length < 3) return;
     const [status, data1, data2] = event.data;
-    const command = status & 0xf0;
-
-    // Note On (0x90) with velocity > 0
-    if (command === 0xFA) {
+    console.log("Hardware MIDI status " + status)
+    if (status === 0xFA) {
       await this.startTransport();
+      return;
     }
-    else if (command === 0xFC) {
+    else if (status === 0xFC) {
       await this.stopTransport();
+      return;
     }
-    else if (command === 0x90 && data2 > 0) {
+    const channelCommand = status & 0xf0;
+
+    console.log("Hardware MIDI channel command " + channelCommand)
+    
+    if (channelCommand === 0x90 && data2 > 0) {
       await this.audioGraph.initializeAudio();
       const noteName = this.midiNoteToName(data1);
       const velocity = data2 / 127;
@@ -770,7 +774,7 @@ export class JamConnectApp {
       );
     }
     // Control Change (0xB0) -> Map common MIDI CCs to Knobs
-    else if (command === 0xb0) {
+    else if (channelCommand === 0xb0) {
       const parameterId = this.audioGraph.getMidiControlParameter(data1);
       if (parameterId) {
         const normalizedValue = data2 / 127;
