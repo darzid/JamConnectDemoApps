@@ -828,7 +828,7 @@ export class JamConnectApp {
     if (!this.audioGraph.start()) return;
     await this.jcClient.startTransport();
     if (this.activeMidiOutput) {
-      const startMessage = [0xFA, 0]; 
+      const startMessage = [0xFA]; 
       this.activeMidiOutput.sendClock();
       this.activeMidiOutput.send(startMessage);
     }
