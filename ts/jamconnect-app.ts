@@ -19,7 +19,7 @@ import { Knob } from "./controls/knob.ts";
 import { Switch } from "./controls/switch.ts";
 import { Toggle } from "./controls/toggle.ts";
 
-const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
+const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 export interface JamConnectAppOptions {
   themeColorName?: string;
@@ -134,7 +134,8 @@ export class JamConnectApp {
 
     this.midiInputSelect = document.getElementById("midi-input-select") as HTMLSelectElement | null;
     this.midiOutputSelect = document.getElementById("midi-output-select") as HTMLSelectElement | null;
-    this.midiInputDot = document.getElementById("midi-dot");
+    this.midiInputDot = document.getElementById("midi-input-dot");
+    this.midiOutputDot = document.getElementById("midi-output-dot");
 
     this.tabControl = new TabControl();
 
