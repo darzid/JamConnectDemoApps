@@ -1,4 +1,4 @@
-const CACHE_NAME = 'Jam303-v1.0.4';
+const CACHE_NAME = 'Jam303-v1.0.5';
 const ASSETS = [
   './',
   

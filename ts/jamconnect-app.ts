@@ -726,7 +726,7 @@ export class JamConnectApp {
         }
         
         const outputs = Array.from(midiAccess.outputs.values());
-        this.midiOutSelect.innerHTML =
+        this.midiOutputSelect.innerHTML =
           outputs.length === 0
             ? '<option value="">No MIDI Device</option>'
             : outputs
