@@ -836,15 +836,52 @@ export class JamConnectApp {
     if (!this.audioGraph.start()) return;
     await this.jcClient.startTransport();
     if (this.activeMidiOutput) {
-      this.activeMidiOutput.sendStart();
+      var startMessage = [0xFA];
+      this.activeMidiOutput.send(startMessage);
+      try {
+        this.startMidiClock();
+        //this.activeMidiOutput.sendClock();
+      }
+      catch (err) {
+        console.error(err);
+      }
     }
   }
   
+  async startMidiClock(pulsesPerMeasure = 96) {
+    let bpm = Tone.Transport.bpm.value;
+    
+    // Standard 4/4 MIDI clock: 24 PPQN * 4 beats = 96 pulses/measure
+    // For literally 24 pulses/measure in 4/4, pass pulsesPerMeasure = 24
+    const msPerMeasure = (60000 / bpm) * 4;
+    const msPerPulse = msPerMeasure / pulsesPerMeasure;
+  
+    const LOOKAHEAD_MS = 100; // Schedule events 100ms ahead
+    const POLL_MS = 25;       // Check queue every 25ms
+  
+    let nextPulseTime = performance.now();
+  
+    // Optional: send MIDI Start (0xFA) to sync transport
+    this.activeMidiOutput.send([0xFA], nextPulseTime);
+  
+    this.midiClockTimer = setInterval(() => {
+      const now = performance.now();
+      while (nextPulseTime < now + LOOKAHEAD_MS) {
+        this.activeMidiOutput.send([0xF8], nextPulseTime); // 0xF8 = Timing Clock
+        nextPulseTime += msPerPulse;
+      }
+    }, POLL_MS);
+  }
+
+// Usage (must be triggered by a user gesture in most browsers)
+// const stopClock = await startMidiClock(120, 96);
+
   async stopTransport(): void {
     await this.jcClient.stopTransport();
     this.audioGraph.stop();
     if (this.activeMidiOutput) {
-      this.activeMidiOutput.sendStop();
+      clearInterval(this.midiClockTimer);
+      this.activeMidiOutput.send([0xFC]);
     }
   }
   
