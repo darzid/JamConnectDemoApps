@@ -37,7 +37,7 @@ export interface AudioDevicesRegistry {
 
 export interface IMidiOutput implements MIDIOutput {
   id: string;
-  name: string?;
+  name?: string;
   send(data: Array, time?: number);
   sendControlChange(ccNumber: number, midiValue: number, channel: number);
 }
