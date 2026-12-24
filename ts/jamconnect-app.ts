@@ -21,6 +21,7 @@ import { Toggle } from "./controls/toggle.ts";
 
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
+
 export interface JamConnectAppOptions {
   themeColorName?: string;
   visualizerStrokeColor?: string;
@@ -88,6 +89,7 @@ export class JamConnectApp {
   midiInputDot: HTMLElement | null;
   midiOutputSelect: HTMLSelectElement | null;
   midiOutputDot: HTMLElement | null;
+  latencyCompensationSlider: HTMLElement | null;
 
   tabControl: TabControl;
   activeMidiInput: MIDIInput | null;
@@ -136,7 +138,13 @@ export class JamConnectApp {
     this.midiOutputSelect = document.getElementById("midi-output-select") as HTMLSelectElement | null;
     this.midiInputDot = document.getElementById("midi-input-dot");
     this.midiOutputDot = document.getElementById("midi-output-dot");
-
+		this.latencyCompensationSlider = document.getElementById("latency-compensation") as HTMLInputElement | null;
+		this.latencyCompensation = this.latencyCompensationSlider ? this.latencyCompensationSlider.value : 0;
+		this.latencyCompensationSlider.addEventListener("input", ()=> { 
+			this.latencyCompensation = this.latencyCompensationSlider.value;
+			document.getElementById("latency-compensation-value").innerHTML = this.latencyCompensation;
+		});
+		
     this.tabControl = new TabControl();
 
     this.activeMidiInput = null;
@@ -698,6 +706,7 @@ export class JamConnectApp {
   //// MIDI METHODS
   //// ------------------------
   async initWebMidi(): Promise<void> {
+    console.log("init web midiAccess")
     if (!navigator.requestMIDIAccess) return;
 
     try {
@@ -741,7 +750,6 @@ export class JamConnectApp {
           }
           if (!this.activeMidiOutput) {
             this.activeMidiOutput = outputs[0];
-            this.activeMidiOutput.sendClock();
           }
         } else {
           if (this.midiOutputDot) this.midiInputDot.className = "w-2 h-2 rounded-full bg-slate-500";
@@ -764,7 +772,6 @@ export class JamConnectApp {
       if (this.midiOutputSelect) {
         this.midiOutputSelect.addEventListener("change", () => {
           this.activeMidiOutput = midiAccess.outputs.get(this.midiOutputSelect!.value) || null;
-          this.activeMidiOutput.sendClock();
         });
       }
       midiAccess.onstatechange = updateDevices;
@@ -772,6 +779,7 @@ export class JamConnectApp {
     } catch (err) {
       console.warn("Web MIDI not enabled:", err);
     }
+    console.log("init web midi done")
   }
 
   async handleHardwareMidiMessage(event: MIDIMessageEvent): Promise<void> {
@@ -834,12 +842,13 @@ export class JamConnectApp {
   async startTransport(): void {
     await this.audioGraph.initializeAudio();
     if (!this.audioGraph.start()) return;
+    
     await this.jcClient.startTransport();
     if (this.activeMidiOutput) {
       var startMessage = [0xFA];
       this.activeMidiOutput.send(startMessage);
       try {
-        this.startMidiClock();
+        await this.startMidiClock();
         //this.activeMidiOutput.sendClock();
       }
       catch (err) {
@@ -855,8 +864,6 @@ export class JamConnectApp {
     // For literally 24 pulses/measure in 4/4, pass pulsesPerMeasure = 24
     const msPerMeasure = (60000 / bpm) * 4;
     const msPerPulse = msPerMeasure / pulsesPerMeasure;
-  
-    const LOOKAHEAD_MS = 100; // Schedule events 100ms ahead
     const POLL_MS = 25;       // Check queue every 25ms
   
     let nextPulseTime = performance.now();
@@ -866,15 +873,12 @@ export class JamConnectApp {
   
     this.midiClockTimer = setInterval(() => {
       const now = performance.now();
-      while (nextPulseTime < now + LOOKAHEAD_MS) {
+      while (nextPulseTime < now - this.latencyCompensation) {
         this.activeMidiOutput.send([0xF8], nextPulseTime); // 0xF8 = Timing Clock
         nextPulseTime += msPerPulse;
       }
     }, POLL_MS);
   }
-
-// Usage (must be triggered by a user gesture in most browsers)
-// const stopClock = await startMidiClock(120, 96);
 
   async stopTransport(): void {
     await this.jcClient.stopTransport();
