@@ -400,7 +400,19 @@ export class JamConnectApp {
     parameterDisplayValue: string | null = null
   ): void {
     this.audioGraph.updateParameterValue(parameterId, parameterValue);
-
+    if (this.activeMidiOutput) {
+      if (_parameterControlMapping.midiControlMapping) {
+        const midiValue = this.audioGraph.getMidiValue(parameterId, parameterValue);
+        //console.log("Sending midi cc", _parameterControlMapping.midiControlMapping, parameterValue, midiValue)
+        this.activeMidiOutput.sendControlChange(_parameterControlMapping.midiControlMapping, midiValue, { channels: 1 });
+        //const msg = [0xb0, midiValue];
+      //  console.log("Sent midi cc", _parameterControlMapping.midiControlMapping, midiValue)
+        //this.activeMidiOutput.send(msg);
+      }
+      
+      
+      
+    }
     if (!this.jcClient.isApplyingRemoteUpdate) {
       this.jcClient.connector.sendDeviceParameterChange(
         parameterId,
@@ -707,14 +719,15 @@ export class JamConnectApp {
   //// ------------------------
   async initWebMidi(): Promise<void> {
     console.log("init web midiAccess")
-    if (!navigator.requestMIDIAccess) return;
+   // if (!navigator.requestMIDIAccess) return;
+    await WebMidi.enable();
 
     try {
-      const midiAccess = await navigator.requestMIDIAccess();
+     // const midiAccess = await navigator.requestMIDIAccess();
       const updateDevices = (): void => {
         if (!this.midiInputSelect) return;
 
-        const inputs = Array.from(midiAccess.inputs.values());
+        const inputs = Array.from(WebMidi.inputs.values());
         this.midiInputSelect.innerHTML =
           inputs.length === 0
             ? '<option value="">No MIDI Device</option>'
@@ -736,12 +749,12 @@ export class JamConnectApp {
           this.activeMidiInput = null;
         }
         
-        const outputs = Array.from(midiAccess.outputs.values());
+        const outputs = Array.from(WebMidi.outputs.values());
         this.midiOutputSelect.innerHTML =
           outputs.length === 0
             ? '<option value="">No MIDI Device</option>'
             : outputs
-                .map((outp) => `<option value="${outp.id}">${outp.name || "MIDI Output"}</option>`)
+                .map((outp) => `<option value="${outp.id.replace(":", "_")}">${outp.name || "MIDI Output"}</option>`)
                 .join("");
 
         if (outputs.length > 0) {
@@ -749,7 +762,32 @@ export class JamConnectApp {
             this.midiOutputDot.className = `w-2 h-2 rounded-full bg-${this.themeColorName}-400 shadow-sm shadow-${this.themeColorName}-400`;
           }
           if (!this.activeMidiOutput) {
-            this.activeMidiOutput = outputs[0];
+            if (this.activeMidiInput) {
+              try {
+      
+                console.log("Finding matching midi output for input " + this.activeMidiInput.name);
+                this.activeMidiOutput = outputs.find(output => output.name === this.activeMidiInput.name);
+                if (this.activeMidiOutput != null) {
+                  
+                  //this.midiOutputSelect.value = this.activeMidiOutput.id;
+                  let options = this.midiOutputSelect.querySelectorAll("option");
+                  options.forEach(opt => {
+                    if (opt.value == this.activeMidiOutput.id.replace(":", "_")) {
+                      opt.selected = true;
+                    }
+                  }
+                  );
+                }
+              }
+              catch (err) {
+                alert("Error: " + err)
+              }
+            }
+            
+            if (this.activeMidiOutput == null) {
+              console.log("Selecting first midi output");
+              this.activeMidiOutput = outputs[0];
+            }
           }
         } else {
           if (this.midiOutputDot) this.midiInputDot.className = "w-2 h-2 rounded-full bg-slate-500";
@@ -761,7 +799,7 @@ export class JamConnectApp {
         this.midiInputSelect.addEventListener("change", () => {
           if (this.activeMidiInput) this.activeMidiInput.onmidimessage = null;
 
-          this.activeMidiInput = midiAccess.inputs.get(this.midiInputSelect!.value) || null;
+          this.activeMidiInput = WebMidi.inputs.get(this.midiInputSelect!.value) || null;
           if (this.activeMidiInput) {
             this.activeMidiInput.onmidimessage = async (event: MIDIMessageEvent) =>
               await this.handleHardwareMidiMessage(event);
@@ -771,10 +809,11 @@ export class JamConnectApp {
 
       if (this.midiOutputSelect) {
         this.midiOutputSelect.addEventListener("change", () => {
-          this.activeMidiOutput = midiAccess.outputs.get(this.midiOutputSelect!.value) || null;
+          console.log("Changing midi output")
+          this.activeMidiOutput = WebMidi.outputs.get(this.midiOutputSelect!.value.replace("_", ":")) || null;
         });
       }
-      midiAccess.onstatechange = updateDevices;
+      WebMidi.onstatechange = updateDevices;
       updateDevices();
     } catch (err) {
       console.warn("Web MIDI not enabled:", err);

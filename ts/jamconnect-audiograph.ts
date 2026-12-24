@@ -96,7 +96,7 @@ export class AudioGraphBase {
     this.masterLevel = new Tone.Gain();
     this.makeupGain.connect(this.masterLevel);
 
-    console.log("groupbus outputs", this.groupBus.numberOfOutputs);
+   //) console.log("groupbus outputs", this.groupBus.numberOfOutputs);
     
     this.isPlaying = false;
   }
@@ -256,6 +256,18 @@ export class AudioGraphBase {
     return normalizedValue;
   }
 
+  getMidiValue(parameterId: string, value: number): number {
+    const [deviceName, parameterName] = parameterId.split(".");
+    const param = this.params[deviceName][parameterName];
+    if (param.range) {
+      const min = param.range.min ?? param.min ?? 0;
+      const max = param.range.max ?? param.max ?? 1;
+      const range = max - min;
+      return parseInt(((value - min) / range) * 127);
+    }
+    return value;
+  }
+  
   onMidiNoteOn(channel: number, note: string | number, velocity: number, time?: number): void {
     console.log("onMidiNoteOn " + note, channel, velocity, time);
     const instrument = this.getInstrumentByMidiChannel(channel);

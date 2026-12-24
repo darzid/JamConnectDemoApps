@@ -1,4 +1,4 @@
-const CACHE_NAME = 'Jam303-v1.0.5';
+const CACHE_NAME = 'Jam303-v1.0.6';
 const ASSETS = [
   './',
   
@@ -21,10 +21,16 @@ const ASSETS = [
   '/js/controls/level-meter.js',
   
   './css/jam303.css',
+  
   './js/jam303-app.js',
   './js/jam303-audiograph.js',
   './js/jam303-sequencer.js',
+  
+  './ts/jam303-app.ts',
+  './ts/jam303-audiograph.ts',
+  './ts/jam303-sequencer.ts',
   './jam303.html',
+  './jam303-ts.html',
   './jam303-manifest.json'
 ];
 
