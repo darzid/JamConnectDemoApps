@@ -19,6 +19,21 @@ const lfoRates = {
   optionNames: lfoRateOptionNames
 }
 
+var delayTimeOptions = ["16t", "32n.", "16n", "8t", "16n.", "8n", "4t", "8n.", "4n", "2t", "4n.", "2n", "2n.", "1m", "2m", "3m", "4m"];
+var delayTimeOptionNames = [];
+
+delayTimeOptions.forEach(option => {
+	let optionName = "";
+	if (option.endsWith("m"))
+	  optionName = option.replace("m", "/1");
+	else if (option.endsWith("t"))
+	  optionName = "1/" + option;
+	else 
+	  optionName = "1/" + option.replace("n", "");
+	delayTimeOptionNames.push(optionName);
+});
+
+//	console.log(`${op
 export const parameters: Jam303Parameters = {
 
   tb303: {
@@ -149,8 +164,8 @@ export const parameters: Jam303Parameters = {
     rate: {
       value: "8n.",
       deviceParameter: "delayTime.value",
-      options: ["16n.", "16n", "8n.", "8n", "4n.", "4n", "2n", "1n"],
-      optionNames: ["1/16.", "1/16", "1/8.", "1/8", "1/4.", "1/4", "1/2", "1/1"]
+      options: delayTimeOptions,
+      optionNames: delayTimeOptionNames
     },
     feedback: {
       value: 0.3,
