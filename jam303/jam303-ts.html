@@ -96,6 +96,7 @@
   <script src="https://unpkg.com/html5-qrcode"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="//unpkg.com/systemjs@0.19.47/dist/system.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/webmidi@latest/dist/iife/webmidi.iife.js"></script>
 </head>
 
 <body class="bg-rack-bg text-light-on-surface font-body antialiased">
@@ -412,9 +413,9 @@
               <label class="flex flex-col gap-gutter-xs">
                 <span class="flex items-center gap-2 font-label text-label-sm uppercase tracking-wider text-light-on-surface">
                   LATENCY COMPENSATION:
-                <output id="latency-compensation-value"></output> ms
+                <output id="latency-compensation-value">0</output> ms
               </span>
-                <input type="range" id="latency-compensation" min="-50" max="50" value="0" step="1">
+                <input type="range" id="latency-compensation" min="-100" max="100" value="0" step="1">
 
               </label>
             </div>
@@ -432,7 +433,15 @@
     </footer>
 
   </div>
+  <script>
+  	window.onerror = function (message, source, line, column, error) {
+		  console.error(message, source, line, column, error);
+		  alert("error: " + message);
+		  
+		};
 
+  </script>
   <script src="config.js"></script>
+
 </body>
 </html>
