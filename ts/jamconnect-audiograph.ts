@@ -1,3 +1,7 @@
+import {
+  ToneMidiClock
+} from "./midi-clock.js";
+
 export interface ParameterRange {
   min?: number;
   max?: number;
@@ -44,7 +48,10 @@ export class AudioGraphBase {
   groupBus: ToneAudioNodeLike;
   merge: ToneAudioNodeLike;
   masterLevel: ToneGainLike;
-
+  midiClock: ToneMidiClock | null;
+  activeMidiInput: MIDIInput | null;
+  activeMidiOutput: MIDIOutput | null;
+  
   constructor(parameters: AudioGraphParameters, limiterThreshold?: number = 0, compressorThreshold?: number = 0, compressorRatio?: number = 1) {
     this.params = parameters;
     this.isAudioStarted = false;
@@ -71,7 +78,6 @@ export class AudioGraphBase {
     
     this.masterLimiter = new Tone.Limiter(limiterThreshold);
     this.devices.effects.limiter = this.masterLimiter;
-    
     
     this.masterCompressor.connect(this.masterLimiter);
     
@@ -116,23 +122,53 @@ export class AudioGraphBase {
 
   async initializeAudio(): Promise<void> {
     if (this.isAudioStarted) return;
-    await Tone.start();
-    this.isAudioStarted = true;
+    try {
+      console.log("initializing audio")
+      await Tone.start();
+      this.isAudioStarted = true;
 
-    if (this.onAudioInitialized) {
-      this.onAudioInitialized();
+      console.log("setting up midi clock")
+      await this.setupMidiClock();
+      
+      if (this.onAudioInitialized) {
+        this.onAudioInitialized();
+      }
+      console.log("audio initialized")
     }
+    catch (err) {
+      console.error(err);
+    }
+  }
+  
+        // Wire to a user gesture (required by Web Audio & Web MIDI)
+  async setupMidiClock() {
+    this.midiClock = new ToneMidiClock(this);
+    const outputs = await this.midiClock.init();
+  
+    // Example: attach a USB synth at 0ms and a Bluetooth FM-1 at -18ms
+    for (const out of outputs) {
+      const isBle = /bt|ble|fm-?1/i.test(out.name);
+      this.midiClock.addOutput(out, isBle ? -18 : 0);
+    }
+  
+    this.midiClock.attach();
   }
 
   start(): boolean {
     if (this.isPlaying) return false;
     this.isPlaying = true;
+    const startMessage = [ 0xFA ];
+    if (this.activeMidiOutput)
+    	this.activeMidiOutput.send(startMessage);
     return true;
   }
   
   stop(): boolean {
     if (!this.isPlaying) return false;
     this.isPlaying = false;
+    const stopMessage = [ 0xFC ];
+    if (this.activeMidiOutput)
+    	this.activeMidiOutput.send(stopMessage);
     return true;
   };
   
