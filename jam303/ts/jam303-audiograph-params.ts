@@ -1,6 +1,7 @@
-var lfoRateOptions = ["16t", "16n", "8t", "16n.", "8n", "4t", "8n.", "4n", "2t", "4n.", "2n", "2n.", "1m", "2m", "3m", "4m"];
+var lfoRateOptions = ["16t", "16n", "8t", "16n.", "8n", "4t", "8n.", "4n", "2t", "4n.", "2n", "2n.", "1m", "2m", "3m", "4m", "128m"];
 var lfoRateOptionNames = [];
 
+console.log("16m", Tone.Time("16m").toBarsBeatsSixteenths());
 lfoRateOptions.forEach(option => {
 	let optionName = "";
 	if (option.endsWith("m"))
