@@ -93,7 +93,7 @@ export class JamConnectApp {
 
   tabControl: TabControl;
   activeMidiInput: MIDIInput | null;
-  activeMidiOutput: MIDIOutput | null;
+  
   visualizer: Visualizer;
   vuMeter: LevelMeter;
   jcClient: JamConnectClient;
@@ -148,7 +148,6 @@ export class JamConnectApp {
     this.tabControl = new TabControl();
 
     this.activeMidiInput = null;
-    this.activeMidiOutput = null
     this.visualizer = new Visualizer(this.audioGraph.output, "visualizer-canvas", {
       strokeColor: options.visualizerStrokeColor || "#22c55e",
       bgColor: options.visualizerBackgroundColor || "#091209"
@@ -220,6 +219,9 @@ export class JamConnectApp {
     }
   }
 
+  get activeMidiOutput() : MIDIOutput | null { return this.audioGraph.activeMidiOutput; }
+  set activeMidiOutput(value: MIDIOutput | null) { this.audioGraph.activeMidiOutput = value; }
+  
   registerServiceWorker(path: string, scope: string): void {
     if (location.origin !== "file://") {
       if ("serviceWorker" in navigator) {
@@ -314,6 +316,7 @@ export class JamConnectApp {
     const displayValueUnit = parameterControlMapping.range?.displayValueUnit
       ? " " + parameterControlMapping.range.displayValueUnit
       : "";
+    const step = parameterControlMapping.range.step ? parameterControlMapping.range.step : null;
 
     const onParamKnobChange = (parameterValue: number): void => {
       const parameterDisplayValue = `${(parameterValue * displayValueMultiplier).toFixed(2)}${displayValueUnit}`;
@@ -330,7 +333,8 @@ export class JamConnectApp {
       onParamKnobChange,
       defaultValue,
       min,
-      max
+      max,
+      step
     );
   }
 
@@ -401,16 +405,12 @@ export class JamConnectApp {
   ): void {
     this.audioGraph.updateParameterValue(parameterId, parameterValue);
     if (this.activeMidiOutput) {
+      console.log("onParameterChange", parameterValue, _parameterControlMapping)
       if (_parameterControlMapping.midiControlMapping) {
         const midiValue = this.audioGraph.getMidiValue(parameterId, parameterValue);
-        //console.log("Sending midi cc", _parameterControlMapping.midiControlMapping, parameterValue, midiValue)
         this.activeMidiOutput.sendControlChange(_parameterControlMapping.midiControlMapping, midiValue, { channels: 1 });
-        //const msg = [0xb0, midiValue];
-      //  console.log("Sent midi cc", _parameterControlMapping.midiControlMapping, midiValue)
-        //this.activeMidiOutput.send(msg);
+
       }
-      
-      
       
     }
     if (!this.jcClient.isApplyingRemoteUpdate) {
@@ -719,11 +719,10 @@ export class JamConnectApp {
   //// ------------------------
   async initWebMidi(): Promise<void> {
     console.log("init web midiAccess")
-   // if (!navigator.requestMIDIAccess) return;
-    await WebMidi.enable();
-
+    
     try {
-     // const midiAccess = await navigator.requestMIDIAccess();
+      await WebMidi.enable();
+      
       const updateDevices = (): void => {
         if (!this.midiInputSelect) return;
 
@@ -810,7 +809,14 @@ export class JamConnectApp {
       if (this.midiOutputSelect) {
         this.midiOutputSelect.addEventListener("change", () => {
           console.log("Changing midi output")
-          this.activeMidiOutput = WebMidi.outputs.get(this.midiOutputSelect!.value.replace("_", ":")) || null;
+          try {
+          
+            this.activeMidiOutput = WebMidi.getOutputById(this.midiOutputSelect!.value.replace("_", ":")) || null;
+            console.log("Changed midi output")
+          } 
+          catch (err) {
+            console.error(err)
+          }
         });
       }
       WebMidi.onstatechange = updateDevices;
@@ -884,8 +890,8 @@ export class JamConnectApp {
     
     await this.jcClient.startTransport();
     if (this.activeMidiOutput) {
-      var startMessage = [0xFA];
-      this.activeMidiOutput.send(startMessage);
+      //var startMessage = [0xFA];
+      this.activeMidiOutput.sendStart();
       try {
         await this.startMidiClock();
         //this.activeMidiOutput.sendClock();
