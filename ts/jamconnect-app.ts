@@ -93,7 +93,7 @@ export class JamConnectApp {
 
   tabControl: TabControl;
   activeMidiInput: MIDIInput | null;
-  activeMidiOutput: MIDIOutput | null;
+  
   visualizer: Visualizer;
   vuMeter: LevelMeter;
   jcClient: JamConnectClient;
@@ -148,7 +148,6 @@ export class JamConnectApp {
     this.tabControl = new TabControl();
 
     this.activeMidiInput = null;
-    this.activeMidiOutput = null
     this.visualizer = new Visualizer(this.audioGraph.output, "visualizer-canvas", {
       strokeColor: options.visualizerStrokeColor || "#22c55e",
       bgColor: options.visualizerBackgroundColor || "#091209"
@@ -220,6 +219,9 @@ export class JamConnectApp {
     }
   }
 
+  get activeMidiOutput() : MIDIOutput | null { return this.audioGraph.activeMidiOutput; }
+  set activeMidiOutput(value: MIDIOutput | null) { this.audioGraph.activeMidiOutput = value; }
+  
   registerServiceWorker(path: string, scope: string): void {
     if (location.origin !== "file://") {
       if ("serviceWorker" in navigator) {
@@ -717,11 +719,10 @@ export class JamConnectApp {
   //// ------------------------
   async initWebMidi(): Promise<void> {
     console.log("init web midiAccess")
-   // if (!navigator.requestMIDIAccess) return;
-    await WebMidi.enable();
-
+    
     try {
-     // const midiAccess = await navigator.requestMIDIAccess();
+      await WebMidi.enable();
+      
       const updateDevices = (): void => {
         if (!this.midiInputSelect) return;
 
@@ -808,7 +809,14 @@ export class JamConnectApp {
       if (this.midiOutputSelect) {
         this.midiOutputSelect.addEventListener("change", () => {
           console.log("Changing midi output")
-          this.activeMidiOutput = WebMidi.outputs.get(this.midiOutputSelect!.value.replace("_", ":")) || null;
+          try {
+          
+            this.activeMidiOutput = WebMidi.getOutputById(this.midiOutputSelect!.value.replace("_", ":")) || null;
+            console.log("Changed midi output")
+          } 
+          catch (err) {
+            console.error(err)
+          }
         });
       }
       WebMidi.onstatechange = updateDevices;
