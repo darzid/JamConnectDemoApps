@@ -314,6 +314,7 @@ export class JamConnectApp {
     const displayValueUnit = parameterControlMapping.range?.displayValueUnit
       ? " " + parameterControlMapping.range.displayValueUnit
       : "";
+    const step = parameterControlMapping.range.step ? parameterControlMapping.range.step : null;
 
     const onParamKnobChange = (parameterValue: number): void => {
       const parameterDisplayValue = `${(parameterValue * displayValueMultiplier).toFixed(2)}${displayValueUnit}`;
@@ -330,7 +331,8 @@ export class JamConnectApp {
       onParamKnobChange,
       defaultValue,
       min,
-      max
+      max,
+      step
     );
   }
 
@@ -401,16 +403,12 @@ export class JamConnectApp {
   ): void {
     this.audioGraph.updateParameterValue(parameterId, parameterValue);
     if (this.activeMidiOutput) {
+      console.log("onParameterChange", parameterValue, _parameterControlMapping)
       if (_parameterControlMapping.midiControlMapping) {
         const midiValue = this.audioGraph.getMidiValue(parameterId, parameterValue);
-        //console.log("Sending midi cc", _parameterControlMapping.midiControlMapping, parameterValue, midiValue)
         this.activeMidiOutput.sendControlChange(_parameterControlMapping.midiControlMapping, midiValue, { channels: 1 });
-        //const msg = [0xb0, midiValue];
-      //  console.log("Sent midi cc", _parameterControlMapping.midiControlMapping, midiValue)
-        //this.activeMidiOutput.send(msg);
+
       }
-      
-      
       
     }
     if (!this.jcClient.isApplyingRemoteUpdate) {
@@ -884,8 +882,8 @@ export class JamConnectApp {
     
     await this.jcClient.startTransport();
     if (this.activeMidiOutput) {
-      var startMessage = [0xFA];
-      this.activeMidiOutput.send(startMessage);
+      //var startMessage = [0xFA];
+      this.activeMidiOutput.sendStart();
       try {
         await this.startMidiClock();
         //this.activeMidiOutput.sendClock();

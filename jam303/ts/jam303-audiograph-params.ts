@@ -29,6 +29,7 @@ export const parameters: Jam303Parameters = {
       range: {
         min: -1200,
         max: 1200,
+        step: 1,
         displayValueUnit: "ct"
       }
     },
@@ -87,7 +88,6 @@ export const parameters: Jam303Parameters = {
     waveform: {
       value: "sawtooth",
       deviceParameter: "oscillator.type",
-      midiControlMapping: 83,
       options: ["sawtooth", "square"],
       optionNames: ["sawtooth", "square"]
     }

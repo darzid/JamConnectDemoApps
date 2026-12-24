@@ -46,6 +46,7 @@ export class Jam303App extends JamConnectApp {
 
   createKnobHtml(deviceName: string, parameterName: string): string {
     const indicatorColor = parameterName === "accent" ? "bg-oled-amber" : "bg-oled-blue";
+    
     return `
       <div class="flex flex-col items-center gap-gutter-xs">
         <span class="font-label text-label-sm uppercase tracking-wider text-light-on-surface">${parameterName.toUpperCase()}</span>

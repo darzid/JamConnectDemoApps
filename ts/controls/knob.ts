@@ -5,6 +5,7 @@ export class Knob {
   min: number;
   max: number;
   range: number;
+  step: number | null;
 
   isDragging: boolean;
   activePointerId: number | null;
@@ -18,7 +19,8 @@ export class Knob {
     onChange: (value: number) => void,
     defaultValue: number,
     min: number,
-    max: number
+    max: number,
+    step: number | null
   ) {
     this.id = id;
     const el = document.getElementById(id);
@@ -30,6 +32,9 @@ export class Knob {
     this.min = min;
     this.max = max;
     this.range = Math.abs(max - min);
+    this.step = step;
+    
+    console.log("step", step)
     let disableOnDoubleClick: boolean = (el.classList.contains("can-disable"));
     this._disableOnDoubleClick = disableOnDoubleClick;
     this._notDisabledValue = defaultValue;
@@ -51,6 +56,11 @@ export class Knob {
     return parseFloat(this.knob.dataset.value ?? "0");
   }
   set value(value: number) {
+    
+    if (this.step) {
+      value = Math.round(value / this.step) * this.step;
+      console.log("Rounded value " + value)
+    }
     this.knob.dataset.value = String(value);
     this.updateRotation();
     this.onChange(value);
