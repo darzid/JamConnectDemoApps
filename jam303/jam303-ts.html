@@ -436,11 +436,13 @@
   <script>
   	window.onerror = function (message, source, line, column, error) {
 		  console.error(message, source, line, column, error);
-		  alert("error: " + message);
+		  //alert("Error: " + message + " " + source + " " + error);
 		  
 		};
 
   </script>
+    <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
+  <script>eruda.init();</script>
   <script src="config.js"></script>
 
 </body>
