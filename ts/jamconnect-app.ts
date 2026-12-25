@@ -786,7 +786,7 @@ export class JamConnectApp {
           }
         } else {
           if (this.midiOutputDot) this.midiInputDot.className = "w-2 h-2 rounded-full bg-slate-500";
-          this.activeMidiOutput= null;
+          this.activeMidiOutput = new AppMidiOutput("MidiDebug", "MIDI Debug");
         }
       };
 

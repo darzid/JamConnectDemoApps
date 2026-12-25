@@ -46,6 +46,7 @@ export class AppMidiOutput implements IMidiOutput {
   constructor(id: string, name?: string) {
     this.id = id;
     this.name = name;
+    console.log("AppMidiOutput created ", id, name)
   }
 
   send(data: Array, time ? : number) {
