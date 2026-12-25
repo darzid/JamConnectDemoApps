@@ -727,7 +727,6 @@ export class JamConnectApp {
         if (!this.midiInputSelect && !this.midiOutputSelect) return;
 
         const inputs = Array.from(WebMidi.inputs.values());
-        this.midiInputSelect.innerHTML = '<option value="">No Input</option>';
         this.midiInputSelect.innerHTML += inputs
           .map((inp) => `<option value="${inp.id}">${inp.name || "MIDI Input"}</option>`)
           .join("");
@@ -747,7 +746,6 @@ export class JamConnectApp {
         }
         
         const outputs = Array.from(WebMidi.outputs.values());
-        this.midiOutputSelect.innerHTML = '<option value="">No Output</option>';
         this.midiOutputSelect.innerHTM += outputs
           .map((outp) => `<option value="${outp.id.replace(":", "_")}">${outp.name || "MIDI Output"}</option>`)
           .join("");
@@ -785,7 +783,7 @@ export class JamConnectApp {
             }
           }
         } else {
-          if (this.midiOutputDot) this.midiInputDot.className = "w-2 h-2 rounded-full bg-slate-500";
+          if (this.midiOutputDot) this.midiOutputDot.className = "w-2 h-2 rounded-full bg-slate-500";
           this.activeMidiOutput = new AppMidiOutput("MidiDebug", "MIDI Debug");
         }
       };
