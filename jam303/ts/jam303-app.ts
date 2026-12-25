@@ -21,6 +21,131 @@ export class Jam303App extends JamConnectApp {
     this.compReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.compressor, "comp-reductionmeter-canvas", { direction: "Horizontal" });
     this.limiterReductionMeter = new ReductionMeter(this.audioGraph.devices.effects.limiter, "limiter-reductionmeter-canvas", { direction: "Horizontal" });
     
+    
+    this.tempoClicks = [];
+    this.tempoClickIntervals = [];
+    const tempoclick_reset_threshold = 1000;
+    
+    var previousOutliers = [];
+    var outliers = [];
+    this.tempoLabel= document.getElementById("tempo-label");
+    this.tempoValue = document.getElementById("tempo-val");
+    let tempoClickTimer = null;
+    this.tempoLabel.addEventListener("click", (e) => {
+     // console.log("tempo click")
+      //this.tempoValue.classList.remove("beat");
+      // Source - https://stackoverflow.com/a/45036752
+// Posted by user, modified by community. See post 'Timeline' for change history
+// Retrieved 2026-12-25, License - CC BY-SA 4.0
+
+
+      this.tempoLabel.style.animation = 'none';
+      this.tempoLabel.offsetHeight; /* trigger reflow */
+      this.tempoLabel.style.animation = null; 
+
+      this.tempoLabel.classList.add("beat");
+      
+      window.clearTimeout(tempoClickTimer);
+      tempoClickTimer = null;
+      
+      let timestamp = performance.now();
+      let firstTempoClick = this.tempoClicks.length > 0 ? this.tempoClicks[0] : null;
+      let lastTempoClick = this.tempoClicks.length > 0 ? this.tempoClicks[this.tempoClicks.length - 1] : null;
+      
+      let averageBpm = null;
+      
+      let interval = null;
+      if (lastTempoClick && this.tempoClicks.length > 1) {
+        interval = timestamp - parseFloat(lastTempoClick);
+        this.tempoClickIntervals.push(interval);
+        
+        let clicksDuration = lastTempoClick - firstTempoClick;
+        let averageClickDuration = clicksDuration / (this.tempoClicks.length - 1);
+        let oldAverageBpm = 60000 / averageClickDuration;
+        
+        let intervals = (this.tempoClickIntervals.length > 4) ? 
+          filterOutliers(this.tempoClickIntervals) : 
+          this.tempoClickIntervals;
+        outliers.forEach(outlier => {
+          if (previousOutliers.includes(outlier)) {
+            console.log("removing outlier", outlier)
+            this.tempoClickIntervals.splice(this.tempoClickIntervals.indexOf(outlier), 1);
+          }
+        });
+        
+        previousOutliers = outliers;
+      //  console.log("intervals", intervals)
+        let averageInterval = intervals.reduce((sum, val) => sum + val, 0) / intervals.length;
+        averageBpm = (60000 / averageInterval);
+        
+        console.log("bpm / interval", averageBpm.toFixed(2), averageInterval.toFixed(2));
+        this.tempoValue.value = averageBpm.toFixed(0);
+      }
+      
+      this.tempoClicks.push(timestamp);
+      
+      tempoClickTimer = window.setTimeout(() => {
+        
+        this.tempoClicks = [];
+        this.tempoClickIntervals = [];
+        outliers = [];
+        previousOutliers = [];
+        if (averageBpm) {
+          oldAverageBpm = oldAverageBpm.toFixed(0);
+          averageBpm = averageBpm.toFixed(0);
+          if (averageBpm != oldAverageBpm)
+            console.log("avg diff old / new", oldAverageBpm, averageBpm)
+          this.updateBpm(averageBpm);
+          console.log("updated bpm to " + averageBpm)
+        }
+      }, tempoclick_reset_threshold);
+      
+    });
+    
+    // Source - https://stackoverflow.com/a/20811670
+    // Posted by James Peterson, modified by community. See post 'Timeline' for change history
+    // Retrieved 2026-12-25, License - CC BY-SA 3.0
+    
+    function filterOutliers(someArray) {  
+      
+        // Copy the values, rather than operating on references to existing values
+        var values = someArray.concat();
+    
+        // Then sort
+        values.sort( function(a, b) {
+                return a - b;
+             });
+    
+        /* Then find a generous IQR. This is generous because if (values.length / 4) 
+         * is not an int, then really you should average the two elements on either 
+         * side to find q1.
+         */     
+        var q1 = values[Math.floor((values.length / 4))];
+        // Likewise for q3. 
+        var q3 = values[Math.ceil((values.length * (3 / 4)))];
+        var iqr = q3 - q1;
+    
+        // Then find min and max values
+        var maxValue = q3 + iqr*1.5;
+        var minValue = q1 - iqr*1.5;
+    
+        outliers = values.filter(function(x) {
+          return (x < minValue) || (x > maxValue);
+        });
+        if (outliers.length > 0)
+          console.log("Outliers", outliers);
+          
+        // Then filter anything beyond or beneath these values.
+        var filteredValues = values.filter(function(x) {
+            return (x <= maxValue) && (x >= minValue);
+        });
+    
+        // Then return
+       // console.log("filterd", filteredValues)
+        return filteredValues;
+    }
+
+    
     this.jcClient.connector.onMidiNoteOn = (appName, channel, note, velocity, time) =>
       this.onReceiveMidiNoteOn(appName, channel, note, velocity, time);
     this.jcClient.connector.onMidiControlChange = (
@@ -33,6 +158,7 @@ export class Jam303App extends JamConnectApp {
     ) => this.onReceiveMidiControlChange(appName, channel, controlNumber, controlName, value, time);
   }
 
+  
   createParameterKnob(
     parameterId: string,
     _parameterControlMapping: AudioParameterDefinition
