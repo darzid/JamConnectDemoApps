@@ -746,7 +746,7 @@ export class JamConnectApp {
         }
         
         const outputs = Array.from(WebMidi.outputs.values());
-        this.midiOutputSelect.innerHTM += outputs
+        this.midiOutputSelect.innerHTML += outputs
           .map((outp) => `<option value="${outp.id.replace(":", "_")}">${outp.name || "MIDI Output"}</option>`)
           .join("");
 
@@ -784,7 +784,7 @@ export class JamConnectApp {
           }
         } else {
           if (this.midiOutputDot) this.midiOutputDot.className = "w-2 h-2 rounded-full bg-slate-500";
-          this.activeMidiOutput = new AppMidiOutput("MidiDebug", "MIDI Debug");
+          //this.activeMidiOutput = new AppMidiOutput("MidiDebug", "MIDI Debug");
         }
       };
 
