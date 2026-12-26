@@ -68,6 +68,7 @@ const parameters = {
   		range: {
         min: -1200,
         max: 1200,
+        step: 1,
         displayValueUnit: "ct"
       }
   	},

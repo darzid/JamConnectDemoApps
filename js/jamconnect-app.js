@@ -155,6 +155,7 @@ export class JamConnectApp {
     //console.log("setupParameterKnob " + parameterId)
     let min = parameterControlMapping.range.min ? parameterControlMapping.range.min : 0;
     let max = parameterControlMapping.range.max ? parameterControlMapping.range.max : 1;
+    let step = parameterControlMapping.range.step ? parameterControlMapping.range.step : null;
     let displayValueMultiplier = parameterControlMapping.range.displayValueMultiplier ? parameterControlMapping.range.displayValueMultiplier : 1;
     let displayValueUnit = parameterControlMapping.range.displayValueUnit ? " " + parameterControlMapping.range.displayValueUnit : "";
     
@@ -163,7 +164,7 @@ export class JamConnectApp {
       this.onParameterChange(parameterId, parameterControlMapping, parameterValue, parameterDisplayValue);
     }
     
-    this.parameterControls.knobs[parameterId] = new Knob(parameterId, onParamKnobChange, defaultValue, min, max);
+    this.parameterControls.knobs[parameterId] = new Knob(parameterId, onParamKnobChange, defaultValue, min, max, step);
   }
   
   setupParameterSwitch(parameterId, parameterControlMapping, defaultValue) {
