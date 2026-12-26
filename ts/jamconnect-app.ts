@@ -405,7 +405,6 @@ export class JamConnectApp {
   ): void {
     this.audioGraph.updateParameterValue(parameterId, parameterValue);
     if (this.activeMidiOutput) {
-      console.log("onParameterChange", parameterValue, _parameterControlMapping)
       if (_parameterControlMapping.midiControlMapping) {
         const midiValue = this.audioGraph.getMidiValue(parameterId, parameterValue);
         this.activeMidiOutput.sendControlChange(_parameterControlMapping.midiControlMapping, midiValue, 1);
@@ -784,7 +783,7 @@ export class JamConnectApp {
           }
         } else {
           if (this.midiOutputDot) this.midiOutputDot.className = "w-2 h-2 rounded-full bg-slate-500";
-          //this.activeMidiOutput = new AppMidiOutput("MidiDebug", "MIDI Debug");
+          this.activeMidiOutput = null;
         }
       };
 
@@ -822,9 +821,8 @@ export class JamConnectApp {
   }
 
   async handleHardwareMidiMessage(event: MIDIMessageEvent): Promise<void> {
-    if (!event.data || event.data.length < 3) return;
+    if (!event.data) return;
     const [status, data1, data2] = event.data;
-    console.log("Hardware MIDI status " + status)
     if (status === 0xFA) {
       await this.startTransport();
       return;
@@ -833,9 +831,8 @@ export class JamConnectApp {
       await this.stopTransport();
       return;
     }
+    if (event.data.length < 3) return;
     const channelCommand = status & 0xf0;
-
-    console.log("Hardware MIDI channel command " + channelCommand)
     
     if (channelCommand === 0x90 && data2 > 0) {
       await this.audioGraph.initializeAudio();

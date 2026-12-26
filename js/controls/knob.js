@@ -1,5 +1,5 @@
 class Knob {
-  constructor(id, onChange, defaultValue, min, max) {
+  constructor(id, onChange, defaultValue, min, max, step = null) {
     this.id = id;
     this.knob = document.getElementById(id);
     if (!this.knob) throw "No knob found for parameter " + id;
@@ -7,6 +7,7 @@ class Knob {
     this.min = min;
     this.max = max;
     this.range = Math.abs(max - min);
+    this.step = step;
     
     this.isDragging = false;
     this.activePointerId = null;
@@ -23,6 +24,10 @@ class Knob {
   
   get value() { return parseFloat(this.knob.dataset.value); }
   set value(value) { 
+    if (this.step && this.step > 0) {
+      value = this.min + Math.round((value - this.min) / this.step) * this.step;
+    }
+    value = Math.min(this.max, Math.max(this.min, value));
     this.knob.dataset.value = value; 
     this.updateRotation();
     this.onChange(value);

@@ -33,8 +33,6 @@ export class Knob {
     this.max = max;
     this.range = Math.abs(max - min);
     this.step = step;
-    
-    console.log("step", step)
     let disableOnDoubleClick: boolean = (el.classList.contains("can-disable"));
     this._disableOnDoubleClick = disableOnDoubleClick;
     this._notDisabledValue = defaultValue;
@@ -56,11 +54,10 @@ export class Knob {
     return parseFloat(this.knob.dataset.value ?? "0");
   }
   set value(value: number) {
-    
-    if (this.step) {
-      value = Math.round(value / this.step) * this.step;
-      console.log("Rounded value " + value)
+    if (this.step && this.step > 0) {
+      value = this.min + Math.round((value - this.min) / this.step) * this.step;
     }
+    value = Math.min(this.max, Math.max(this.min, value));
     this.knob.dataset.value = String(value);
     this.updateRotation();
     this.onChange(value);
