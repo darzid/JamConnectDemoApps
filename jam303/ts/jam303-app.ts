@@ -362,5 +362,11 @@ export class Jam303App extends JamConnectApp {
   }
 }
 
+try {
 const app = new Jam303App();
 app.run();
+}
+catch (err) {
+  console.error("Error while starting app", err)
+  throw err;
+}
