@@ -103,6 +103,7 @@ export const parameters: Jam303Parameters = {
     waveform: {
       value: "sawtooth",
       deviceParameter: "oscillator.type",
+      midiControlMapping: 83,
       options: ["sawtooth", "square"],
       optionNames: ["sawtooth", "square"]
     }

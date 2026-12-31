@@ -1,6 +1,7 @@
 export interface ParameterRange {
   min?: number;
   max?: number;
+  step?: number;
   displayValueMultiplier?: number;
   displayValueUnit?: string;
 }
